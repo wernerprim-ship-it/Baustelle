@@ -8024,7 +8024,9 @@ init();
 
 
 <script type="module"> 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"; 
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+
 import { getAnalytics, isSupported as isAnalyticsSupported } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js"; 
 import { 
 getAuth, 
@@ -8043,17 +8045,16 @@ onSnapshot,
 serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"; 
 
-// Your web app's Firebase  neues Projektconfiguration
-const firebaseConfig = {
-  apiKey: "AIzaSyBUg6U1sEZWPLbMJJKzXXVuiRS-EEwjmdI",
-  authDomain: "baustelle-93985.firebaseapp.com",
-  projectId: "baustelle-93985",
-  storageBucket: "baustelle-93985.firebasestorage.app",
-  messagingSenderId: "623095053038",
-  appId: "1:623095053038:web:8a5b18d4576b86b19011ff"
-};
-
  
+  // Your web app's Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyBUg6U1sEZWPLbMJJKzXXVuiRS-EEwjmdI",
+    authDomain: "baustelle-93985.firebaseapp.com",
+    projectId: "baustelle-93985",
+    storageBucket: "baustelle-93985.firebasestorage.app",
+    messagingSenderId: "623095053038",
+    appId: "1:623095053038:web:ade5a81b57180cd69011ff"
+  };
 
 // Mandanten-Schlüssel (kann bei Bedarf angepasst werden, um mehrere Betriebe zu trennen) 
 const TENANT_ID = "schreinerei_edwin_felten"; 
