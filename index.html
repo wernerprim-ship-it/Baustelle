@@ -8025,7 +8025,7 @@ init();
 
 <script type="module"> 
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAnalytics, isSupported as isAnalyticsSupported } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
 
 
@@ -8089,7 +8089,7 @@ let isReady = false;
 let isApplyingRemote = false; 
 
 try { 
-const app = initializeApp(firebaseConfig); 
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]; 
 
 // Analytics nur starten, wenn Browser-Umgebung unterstützt wird (kein Absturz bei file:// oder Offline) 
 isAnalyticsSupported().then((supported) => { 
@@ -8138,10 +8138,24 @@ const cleanReport = JSON.parse(JSON.stringify(reportObj));
 const localPhotos = Array.isArray(cleanReport.fotos) ? cleanReport.fotos : []; 
 cleanReport.cloudPhotoCount = localPhotos.length; 
 cleanReport.fotos = []; 
-await setDoc(doc(reportsColRef, safeDocId), { 
+
+// 1-MiB-Firestore-Schutz: Falls Dokument inklusive Base64-Signaturen > 900 KB groß ist, Signaturen für Cloud aussparen
+const payload = { 
 ...cleanReport, 
 serverUpdatedAt: serverTimestamp() 
-}, { merge: true }); 
+}; 
+const approxBytes = new TextEncoder().encode(JSON.stringify(cleanReport)).length; 
+if (approxBytes > 900000) { 
+console.warn(`Firestore 1-MB-Schutz aktiv (${approxBytes} Bytes): Base64-Signaturen werden nur lokal gespeichert.`); 
+if (typeof payload.unterschriftAuftragnehmer === "string" && payload.unterschriftAuftragnehmer.startsWith("data:")) { 
+payload.unterschriftAuftragnehmer = ""; 
+} 
+if (typeof payload.unterschriftKunde === "string" && payload.unterschriftKunde.startsWith("data:")) { 
+payload.unterschriftKunde = ""; 
+} 
+} 
+
+await setDoc(doc(reportsColRef, safeDocId), payload, { merge: true }); 
 setSyncStatus(navigator.onLine ? "online" : "offline", navigator.onLine ? "Cloud: Synchron" : "Offline (gepuffert)"); 
 } catch (err) { 
 console.warn("Firestore pushReport Fehler:", err); 
