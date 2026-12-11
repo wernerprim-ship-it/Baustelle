@@ -8024,8 +8024,14 @@ init();
 
 
 <script type="module"> 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"; 
-import { getAnalytics, isSupported as isAnalyticsSupported } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js"; 
+
+// Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+
+
 import { 
 getAuth, 
 signInAnonymously, 
@@ -8042,14 +8048,18 @@ collection,
 onSnapshot, 
 serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"; 
-const firebaseConfig = {
-  apiKey: "AIzaSyBUg6U1sEZWPLbMJJKzXXVuiRS-EEwjmdI",
-  authDomain: "baustelle-93985.firebaseapp.com",
-  projectId: "baustelle-93985",
-  storageBucket: "baustelle-93985.firebasestorage.app",
-  messagingSenderId: "623095053038",
-  appId: "1:623095053038:web:ade5a81b57180cd69011ff"
-};
+
+ const firebaseConfig = {
+    apiKey: "AIzaSyAbHvHz17xkJJanhvsom-zyw4H2lg918ys",
+    authDomain: "nachweis-5e6ac.firebaseapp.com",
+    projectId: "nachweis-5e6ac",
+    storageBucket: "nachweis-5e6ac.firebasestorage.app",
+    messagingSenderId: "703975851475",
+    appId: "1:703975851475:web:165bc09a96a2c29a7d9b26",
+    measurementId: "G-LW6J3LLCZB"
+  };
+
+ 
 
 // Mandanten-Schlüssel (kann bei Bedarf angepasst werden, um mehrere Betriebe zu trennen) 
 const TENANT_ID = "schreinerei_edwin_felten"; 
