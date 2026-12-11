@@ -4,7 +4,7 @@
 <head> 
 <meta charset="UTF-8" /> 
 <meta name="viewport" content="width=device-width, initial-scale=1.0" /> 
-<title>Leistungsnachweis V101226</title> 
+<title>Baustelle V101226</title> 
 <!-- Tailwind CSS --> 
 <script src="https://cdn.tailwindcss.com"></script> 
 <!-- Google Font: Inter --> 
@@ -8024,9 +8024,7 @@ init();
 
 
 <script type="module"> 
-
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"; 
 import { getAnalytics, isSupported as isAnalyticsSupported } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js"; 
 import { 
 getAuth, 
@@ -8045,16 +8043,15 @@ onSnapshot,
 serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"; 
 
- 
-  // Your web app's Firebase configuration
-  const firebaseConfig = {
-    apiKey: "AIzaSyBUg6U1sEZWPLbMJJKzXXVuiRS-EEwjmdI",
-    authDomain: "baustelle-93985.firebaseapp.com",
-    projectId: "baustelle-93985",
-    storageBucket: "baustelle-93985.firebasestorage.app",
-    messagingSenderId: "623095053038",
-    appId: "1:623095053038:web:ade5a81b57180cd69011ff"
-  };
+const firebaseConfig = { 
+apiKey: "AIzaSyBOTf-EZka6zlHxD0gvOu8xmozojQp_mQg", 
+authDomain: "stundenzettel-52c1c.firebaseapp.com", 
+projectId: "stundenzettel-52c1c", 
+storageBucket: "stundenzettel-52c1c.firebasestorage.app", 
+messagingSenderId: "666063602280", 
+appId: "1:666063602280:web:dbf5edffd55bb881a971dd", 
+measurementId: "G-WJJVDGH4LY" 
+}; 
 
 // Mandanten-Schlüssel (kann bei Bedarf angepasst werden, um mehrere Betriebe zu trennen) 
 const TENANT_ID = "schreinerei_edwin_felten"; 
