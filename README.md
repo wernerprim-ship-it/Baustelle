@@ -3,26 +3,31 @@ Projekterfassung und Dokumentation
 
 
 # Architektur
-
-flowchart TD
-    subgraph Client [Browser / PWA - Offline-First]
-        UI[Benutzeroberflaeche: Formular, Historie, Admin]
-        Media[Media & Input: Foto-Zeitstempel, Touch-Signatur, Spracheingabe]
-        IDB[(IndexedDB: LeistungsnachweisDB)]
-        Print[DIN-A4 Druck / PDF]
-        Word[Word Export .doc]
-        Excel[Excel Export .xlsx mit ExcelJS]
-    end
-
-    subgraph Cloud [Google Firebase Backend]
-        Auth[Firebase Auth: Anonymous Sign-In]
-        Firestore[(Cloud Firestore: Real-Time Sync)]
-    end
-
-    UI <--> Media
-    UI <--> IDB
-    IDB --> Print
-    IDB --> Word
-    IDB --> Excel
-    IDB <-->|Bidirektionaler Sync| Firestore
-    Auth -.->|Authentifiziert| Firestore
++-----------------------------------------------------------------------+
+|  BROWSER / PWA (Offline-First Single-File App)                        |
+|                                                                       |
+|  +-----------------------------+     +-----------------------------+  |
+|  | Benutzeroberflaeche         |<--->| Media & Input Engine        |  |
+|  | (Formular, Historie, Admin) |     | (Zeitstempel, Signatur,     |  |
+|  +-----------------------------+     |  Spracheingabe)             |  |
+|                 ^                    +-----------------------------+  |
+|                 |                                                     |
+|                 v                                                     |
+|  +-----------------------------+     +-----------------------------+  |
+|  | IndexedDB                   |---->| Export Engines              |  |
+|  | (LeistungsnachweisDB)       |     | - DIN-A4 Druck / PDF        |  |
+|  +-----------------------------+     | - Word (.doc)               |  |
+|                 ^                    | - Excel (.xlsx via ExcelJS) |  |
+|                 |                    +-----------------------------+  |
++-----------------|-----------------------------------------------------+
+                  | Bidirektionaler Sync (bei Online-Status)
+                  v
++-----------------------------------------------------------------------+
+|  GOOGLE FIREBASE BACKEND                                              |
+|                                                                       |
+|  +-----------------------------+     +-----------------------------+  |
+|  | Firebase Auth               |---->| Cloud Firestore             |  |
+|  | (Anonymous Sign-In)         |     | (Real-Time Sync &           |  |
+|  +-----------------------------+     |  Last-Write-Wins)           |  |
+|                                      +-----------------------------+  |
++-----------------------------------------------------------------------+
