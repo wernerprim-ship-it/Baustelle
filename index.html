@@ -2487,7 +2487,7 @@ function saveDraft() {
  hasPendingDraftWrite = true;
  currentReport.updatedAt = new Date().toISOString();
  if (Array.isArray(currentReport.fotos) && currentReport.fotos.length > 0) {
- currentReport.cloudPhotoCount = currentReport.fotos.length;
+ currentReport.cloudPhotoCount = currentReport.fotos.filter((p) => p && p.cloudSynced).length;
  } else if (!currentReport.cloudPhotoCount) {
  currentReport.cloudPhotoCount = 0;
  }
@@ -4374,8 +4374,9 @@ return;
 learnAutocompleteTerms(); 
 const clone = JSON.parse(JSON.stringify(currentReport)); 
 clone.fotos = Array.isArray(clone.fotos) ? clone.fotos : [];
-clone.cloudPhotoCount = clone.fotos.length;
-currentReport.cloudPhotoCount = clone.fotos.length;
+const syncedCount = clone.fotos.filter((p) => p && p.cloudSynced).length;
+clone.cloudPhotoCount = clone.fotos.length > 0 ? syncedCount : Number(clone.cloudPhotoCount || 0);
+currentReport.cloudPhotoCount = clone.cloudPhotoCount;
 clone.updatedAt = new Date().toISOString(); 
 
 const idx = savedReports.findIndex((r) => r.id === clone.id); 
@@ -7488,6 +7489,20 @@ await handlePhotoFilesSelected(e.target.files);
 e.target.value = ''; 
 }); 
 
+let photoMetaSyncTimer = null;
+function schedulePhotoMetaCloudSync() {
+ if (photoMetaSyncTimer) clearTimeout(photoMetaSyncTimer);
+ photoMetaSyncTimer = setTimeout(() => {
+  if (window.StundenzettelCloud?.pushReportPhotos && currentReport?.id && Array.isArray(currentReport.fotos)) {
+   window.StundenzettelCloud.pushReportPhotos(currentReport.id, currentReport.fotos).then((synced) => {
+    if (Array.isArray(synced) && window.StundenzettelApp?.updateLocalPhotoSyncState) {
+     window.StundenzettelApp.updateLocalPhotoSyncState(currentReport.id, synced);
+    }
+   });
+  }
+ }, 1500);
+}
+
 photosGrid.addEventListener('input', (e) => { 
 const target = e.target; 
 if (target.dataset.photoCaption !== undefined) { 
@@ -7500,6 +7515,7 @@ if (mirror) {
 mirror.textContent = target.value.trim() || 'Ohne Beschreibung'; 
 } 
 saveDraft(); 
+schedulePhotoMetaCloudSync();
 } 
 } 
 }); 
@@ -7513,6 +7529,7 @@ if (!isNaN(idx) && currentReport.fotos && currentReport.fotos[idx]) {
 currentReport.fotos[idx].tag = currentReport.fotos[idx].tag === val ? '' : val; 
 saveDraft(); 
 renderPhotos(); 
+schedulePhotoMetaCloudSync();
 } 
 return; 
 } 
@@ -7528,7 +7545,7 @@ confirmText: 'Entfernen'
 }); 
 if (!ok) return; 
 currentReport.fotos.splice(idx, 1); 
-currentReport.cloudPhotoCount = currentReport.fotos.length;
+currentReport.cloudPhotoCount = currentReport.fotos.filter((p) => p && p.cloudSynced).length;
 saveDraft(); 
 renderPhotos(); 
 showToast('Foto entfernt.', 'info');
@@ -7793,8 +7810,20 @@ const dup = JSON.parse(JSON.stringify(found));
 dup.id = generateNextDocumentId(true); 
 dup.datum = getTodayISO(); 
 dup.updatedAt = new Date().toISOString(); 
-dup.fotos = Array.isArray(dup.fotos) ? dup.fotos : [];
-dup.cloudPhotoCount = dup.fotos.length; 
+let sourceFotos = Array.isArray(dup.fotos) ? dup.fotos : [];
+if (sourceFotos.length === 0 && Number(found.cloudPhotoCount || 0) > 0 && window.StundenzettelCloud?.fetchReportPhotos) {
+ try {
+  sourceFotos = await window.StundenzettelCloud.fetchReportPhotos(found.id);
+ } catch (e) {
+  sourceFotos = [];
+ }
+}
+dup.fotos = sourceFotos.map((f) => ({
+ ...f,
+ id: 'foto-' + Math.random().toString(36).substring(2, 9),
+ cloudSynced: false
+}));
+dup.cloudPhotoCount = 0; 
 dup.signatures = { 
 contractor: '', 
 customer: '', 
@@ -8104,6 +8133,9 @@ await updateStorageQuotaUI();
 bindEvents(); 
 bindTextareaAutocompleteEvents(); 
 refreshIcons(); 
+if ((!Array.isArray(currentReport.fotos) || currentReport.fotos.length === 0) && Number(currentReport.cloudPhotoCount || 0) > 0) {
+ setTimeout(() => reloadCurrentReportPhotosFromCloud(true), 800);
+}
 } 
 
 window.StundenzettelApp = { 
@@ -8217,6 +8249,7 @@ updateLocalPhotoSyncState: (reportId, syncedPhotos) => {
 if (currentReport && currentReport.id === reportId) {
  currentReport.fotos = syncedPhotos;
  currentReport.cloudPhotoCount = syncedPhotos.filter((p) => p.cloudSynced).length;
+ idbStore.set(STORAGE_KEY_DRAFT, JSON.parse(JSON.stringify(currentReport))).catch(() => {});
  renderPhotos();
 }
 const idx = savedReports.findIndex((r) => r.id === reportId);
@@ -8354,11 +8387,29 @@ setSyncStatus("error", "Cloud: Rechte/Netz prüfen");
 
 pushReportPhotos: async (reportId, photosArray = []) => {
 if (!db || !isReady || !reportId) return photosArray;
+const safeReportDocId = getSafeDocId(reportId);
 const photosCol = getPhotosColRef(reportId);
 const validIds = new Set();
 const updatedPhotos = [];
 
 try {
+// Sicherstellen, dass das Elterndokument existiert (verhindert verwaiste Foto-Subcollections)
+if (photosArray.length > 0 && window.StundenzettelApp?.getState) {
+ const st = window.StundenzettelApp.getState();
+ const rep = (st.currentReport && st.currentReport.id === reportId)
+  ? st.currentReport
+  : (st.savedReports || []).find((r) => r.id === reportId);
+ if (rep) {
+  const stub = JSON.parse(JSON.stringify(rep));
+  stub.fotos = [];
+  stub.cloudPhotoCount = photosArray.length;
+  await setDoc(doc(reportsColRef, safeReportDocId), {
+   ...stub,
+   serverUpdatedAt: serverTimestamp()
+  }, { merge: true });
+ }
+}
+
 for (const photo of photosArray) {
 if (!photo || !photo.id || !photo.dataUrl) continue;
 const safePhotoId = getSafeDocId(photo.id);
@@ -8537,6 +8588,13 @@ setSyncStatus("offline", "Offline (lokal aktiv)");
 }); 
 
 function attachRealtimeListeners() { 
+if (window.StundenzettelApp?.getState) {
+ const st = window.StundenzettelApp.getState();
+ if (st.currentReport && (!Array.isArray(st.currentReport.fotos) || st.currentReport.fotos.length === 0) && Number(st.currentReport.cloudPhotoCount || 0) > 0) {
+  const btnReload = document.getElementById("btn-reload-cloud-photos");
+  if (btnReload) btnReload.click();
+ }
+}
 onSnapshot(masterDocRef, { includeMetadataChanges: true }, (snap) => { 
 const fromCache = snap.metadata.fromCache; 
 setSyncStatus( 
