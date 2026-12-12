@@ -1,26 +1,28 @@
 # Baustelle
 Projekterfassung und Dokumentation 
 
+
+# Architektur
+
 flowchart TD
-    subgraph Client ["📱 Browser / PWA (Offline-First Single-File App)"]
-        UI["🖥️ Benutzeroberfläche<br/>(Formular, Historie, Admin)"]
-        Media["📷 Media & Input Engine<br/>(Canvas-Komprimierung, Zeitstempel,<br/>Touch-Signatur, Web Speech API)"]
-        IDB[("🗄️ IndexedDB<br/>(LeistungsnachweisDB)<br/>Berichte, Fotos, Mitarbeiter")]
-        
-        subgraph Exports ["📄 Client-Side Export Engines"]
-            Print["🖨️ DIN-A4 Print / PDF<br/>(@media print)"]
-            Word["📝 Word Export (.doc)<br/>(HTML-Blob)"]
-            Excel["📊 Excel Export (.xlsx)<br/>(ExcelJS + Formeln + Bilder)"]
-        end
+    subgraph Client [Browser / PWA - Offline-First]
+        UI[Benutzeroberflaeche: Formular, Historie, Admin]
+        Media[Media & Input: Foto-Zeitstempel, Touch-Signatur, Spracheingabe]
+        IDB[(IndexedDB: LeistungsnachweisDB)]
+        Print[DIN-A4 Druck / PDF]
+        Word[Word Export .doc]
+        Excel[Excel Export .xlsx mit ExcelJS]
     end
 
-    subgraph Cloud ["☁️ Google Firebase Backend"]
-        Auth["🔐 Firebase Auth<br/>(Anonymous Sign-In)"]
-        Firestore[("🔥 Cloud Firestore<br/>(Real-Time Sync &<br/>Last-Write-Wins via updatedAt)")]
+    subgraph Cloud [Google Firebase Backend]
+        Auth[Firebase Auth: Anonymous Sign-In]
+        Firestore[(Cloud Firestore: Real-Time Sync)]
     end
 
     UI <--> Media
     UI <--> IDB
-    IDB --> Exports
-    IDB <-->|"Bidirektionaler Sync<br/>(bei Online-Status)"| Firestore
-    Auth -.->|"Authentifiziert"| Firestore
+    IDB --> Print
+    IDB --> Word
+    IDB --> Excel
+    IDB <-->|Bidirektionaler Sync| Firestore
+    Auth -.->|Authentifiziert| Firestore
