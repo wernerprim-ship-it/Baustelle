@@ -4,7 +4,7 @@
 <head> 
 <meta charset="UTF-8" /> 
 <meta name="viewport" content="width=device-width, initial-scale=1.0" /> 
-<title>Leistungsnachweis V101226</title> 
+<title>Leistungsnachweis V101226 (Bereinigt)</title> 
 <!-- Tailwind CSS --> 
 <script src="https://cdn.tailwindcss.com"></script> 
 <!-- Google Font: Inter --> 
@@ -19,6 +19,7 @@
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script> 
 
 <script> 
+window.tailwind = window.tailwind || {};
 tailwind.config = { 
 theme: { 
 extend: { 
@@ -138,12 +139,14 @@ size: A4 portrait;
 margin: 10mm 12mm 11mm 12mm; 
 } 
 
-body { 
+html, body { 
 background-color: #ffffff !important; 
 color: #000000 !important; 
 font-size: 8.8pt !important; 
 line-height: 1.3 !important; 
 padding-bottom: 0 !important; 
+-webkit-print-color-adjust: exact !important; 
+print-color-adjust: exact !important; 
 } 
 
 main { 
@@ -207,6 +210,19 @@ background: transparent !important;
 height: 54px !important; 
 } 
 
+.sig-pad-box.has-print-img canvas { 
+display: none !important; 
+} 
+
+.sig-pad-box.has-print-img .print-sig-img { 
+display: block !important; 
+max-height: 52px !important; 
+max-width: 100% !important; 
+width: auto !important; 
+height: auto !important; 
+object-fit: contain !important; 
+} 
+
 #section-photos { 
 page-break-before: always !important; 
 break-before: page !important; 
@@ -253,8 +269,17 @@ border-collapse: collapse !important;
 page-break-inside: auto; 
 } 
 
+thead { 
+display: table-header-group !important; 
+} 
+
+tfoot { 
+display: table-footer-group !important; 
+} 
+
 tr { 
-page-break-inside: avoid; 
+break-inside: avoid !important; 
+page-break-inside: avoid !important; 
 page-break-after: auto; 
 } 
 
@@ -263,13 +288,14 @@ border: 1px solid #94a3b8 !important;
 padding: 3.5px 5px !important; 
 vertical-align: top !important; 
 font-size: 8.5pt !important; 
+white-space: pre-wrap !important; 
 word-break: break-word !important; 
 } 
 
 thead th { 
 background-color: #f1f5f9 !important; 
--webkit-print-color-adjust: exact; 
-print-color-adjust: exact; 
+-webkit-print-color-adjust: exact !important; 
+print-color-adjust: exact !important; 
 } 
 } 
 </style> 
@@ -1599,6 +1625,7 @@ Die fachgerechte Ausführung der aufgeführten Handwerksleistungen sowie der ang
 </div> 
 <div id="sig-box-contractor" class="sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft"> 
 <canvas id="sig-canvas-contractor" class="sig-canvas sig-locked w-full h-full block"></canvas> 
+<img id="print-sig-img-contractor" alt="Unterschrift Auftragnehmer" class="hidden print-sig-img" /> 
 <span id="sig-placeholder-contractor" class="no-print pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none px-3 text-center"> 
 Zum Unterschreiben „Bearbeiten“ einschalten 
 </span> 
@@ -1627,6 +1654,7 @@ Ort, Datum / Unterschrift Auftragnehmer (<span id="sign-company-name">Schreinere
 </div> 
 <div id="sig-box-customer" class="sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft"> 
 <canvas id="sig-canvas-customer" class="sig-canvas sig-locked w-full h-full block"></canvas> 
+<img id="print-sig-img-customer" alt="Unterschrift Auftraggeber" class="hidden print-sig-img" /> 
 <span id="sig-placeholder-customer" class="no-print pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none px-3 text-center"> 
 Zum Unterschreiben „Bearbeiten“ einschalten 
 </span> 
@@ -2053,9 +2081,65 @@ const num = Number(amount) || 0;
 return num.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; 
 } 
 
+function roundCurrency(val) {
+const num = Number(val) || 0;
+return Math.round((num + Number.EPSILON) * 100) / 100;
+}
+
+function normalizeReport(rawReport) {
+const r = (rawReport && typeof rawReport === 'object') ? rawReport : {};
+const defBill = masterData.billing || DEFAULT_BILLING_DATA;
+const normalizedPositions = Array.isArray(r.positionen) && r.positionen.length > 0
+  ? r.positionen.map((p) => ({
+      id: (typeof p?.id === 'string' && p.id) ? p.id : ('pos-' + Math.random().toString(36).substring(2, 9)),
+      startzeit: typeof p?.startzeit === 'string' ? p.startzeit : '',
+      endezeit: typeof p?.endezeit === 'string' ? p.endezeit : '',
+      pause: Math.max(0, parseInt(p?.pause, 10) || 0),
+      qualifikation: (p?.qualifikation === 'meister' || p?.qualifikation === 'geselle' || p?.qualifikation === 'azubi' || p?.qualifikation === 'pauschale')
+        ? p.qualifikation
+        : 'geselle',
+      taetigkeit: typeof p?.taetigkeit === 'string' ? p.taetigkeit : '',
+      material: typeof p?.material === 'string' ? p.material : '',
+      sonstiges: typeof p?.sonstiges === 'string' ? p.sonstiges : ''
+    }))
+  : [createEmptyPosition()];
+
+const fotosArr = Array.isArray(r.fotos) ? r.fotos : [];
+const baseObj = {
+  id: r.id || generateNextDocumentId(false),
+  datum: r.datum || getTodayISO(),
+  kunde: typeof r.kunde === 'string' ? r.kunde : '',
+  projekt: typeof r.projekt === 'string' ? r.projekt : '',
+  adresse: typeof r.adresse === 'string' ? r.adresse : '',
+  positionen: normalizedPositions,
+  fotos: fotosArr,
+  cloudPhotoCount: fotosArr.length > 0 ? fotosArr.length : Number(r.cloudPhotoCount || 0),
+  updatedAt: r.updatedAt || new Date().toISOString()
+};
+
+const rawSigs = (r.signatures && typeof r.signatures === 'object') ? r.signatures : {};
+baseObj.signatures = {
+  contractor: typeof rawSigs.contractor === 'string' ? rawSigs.contractor : (typeof r.unterschriftAuftragnehmer === 'string' ? r.unterschriftAuftragnehmer : ''),
+  customer: typeof rawSigs.customer === 'string' ? rawSigs.customer : (typeof r.unterschriftKunde === 'string' ? r.unterschriftKunde : ''),
+  contractorPlaceDate: rawSigs.contractorPlaceDate !== undefined ? String(rawSigs.contractorPlaceDate) : buildDefaultSignaturePlaceDate('contractor', baseObj),
+  customerPlaceDate: rawSigs.customerPlaceDate !== undefined ? String(rawSigs.customerPlaceDate) : buildDefaultSignaturePlaceDate('customer', baseObj)
+};
+
+const rawBill = (r.billing && typeof r.billing === 'object') ? r.billing : {};
+baseObj.billing = {
+  hourlyRate: rawBill.hourlyRate !== undefined && rawBill.hourlyRate !== '' ? Number(rawBill.hourlyRate) : Number(defBill.hourlyRate ?? 68),
+  travelCost: Number(rawBill.travelCost || 0),
+  travelKm: rawBill.travelKm !== undefined ? rawBill.travelKm : '',
+  materialCost: Number(rawBill.materialCost || 0),
+  vatRate: rawBill.vatRate !== undefined ? Number(rawBill.vatRate) : Number(defBill.vatRate ?? 19),
+  rates: rawBill.rates && typeof rawBill.rates === 'object' ? { ...rawBill.rates } : undefined
+};
+
+return baseObj;
+}
+
 function getReportBillingTotals(report = currentReport) { 
 let totalNetMinutes = 0; 
-let rawLaborNet = 0; 
 const byQualification = { 
 meister: { key: 'meister', label: 'Meister', minutes: 0, decHours: 0, rate: getQualificationRate('meister', report), laborNet: 0, count: 0, isFlat: false }, 
 geselle: { key: 'geselle', label: 'Geselle', minutes: 0, decHours: 0, rate: getQualificationRate('geselle', report), laborNet: 0, count: 0, isFlat: false }, 
@@ -2071,40 +2155,40 @@ const qKey = (pos.qualifikation === 'meister' || pos.qualifikation === 'geselle'
 const rate = getQualificationRate(qKey, report); 
 if (qKey === 'pauschale') { 
 byQualification.pauschale.count += 1; 
-rawLaborNet += rate; 
+byQualification.pauschale.laborNet = roundCurrency(byQualification.pauschale.laborNet + rate); 
 } else if (net !== null && net > 0) { 
 totalNetMinutes += net; 
 byQualification[qKey].minutes += net; 
 byQualification[qKey].count += 1; 
-const posHours = net / 60; 
-rawLaborNet += posHours * rate; 
+const posAmount = roundCurrency((net / 60) * rate); 
+byQualification[qKey].laborNet = roundCurrency(byQualification[qKey].laborNet + posAmount); 
 } 
 }); 
 
+let laborNetSum = 0;
 Object.values(byQualification).forEach((entry) => { 
 if (entry.isFlat) { 
 entry.decHours = 0; 
-entry.laborNet = Number((entry.count * entry.rate).toFixed(2)); 
 } else { 
-entry.decHours = Number((entry.minutes / 60).toFixed(2)); 
-entry.laborNet = Number(((entry.minutes / 60) * entry.rate).toFixed(2)); 
+entry.decHours = roundCurrency(entry.minutes / 60); 
 } 
+laborNetSum = roundCurrency(laborNetSum + entry.laborNet);
 }); 
 
-const decHours = Number((totalNetMinutes / 60).toFixed(2)); 
+const decHours = roundCurrency(totalNetMinutes / 60); 
 const defBill = masterData.billing || DEFAULT_BILLING_DATA; 
 const b = report.billing || {}; 
 
 const hourlyRate = b.hourlyRate !== undefined && b.hourlyRate !== '' ? Number(b.hourlyRate) : Number(defBill.hourlyRate || 0); 
-const travelCost = Number(b.travelCost || 0); 
-const materialCost = Number(b.materialCost || 0); 
+const travelCost = roundCurrency(b.travelCost || 0); 
+const materialCost = roundCurrency(b.materialCost || 0); 
 const vatRate = b.vatRate !== undefined ? Number(b.vatRate) : Number(defBill.vatRate ?? 19); 
 
-const laborNet = Number(rawLaborNet.toFixed(2)); 
-const extrasNet = Number((travelCost + materialCost).toFixed(2)); 
-const totalNet = Number((laborNet + extrasNet).toFixed(2)); 
-const vatAmount = Number((totalNet * (vatRate / 100)).toFixed(2)); 
-const totalGross = Number((totalNet + vatAmount).toFixed(2)); 
+const laborNet = laborNetSum; 
+const extrasNet = roundCurrency(travelCost + materialCost); 
+const totalNet = roundCurrency(laborNet + extrasNet); 
+const vatAmount = roundCurrency(totalNet * (vatRate / 100)); 
+const totalGross = roundCurrency(totalNet + vatAmount); 
 
 return { 
 totalNetMinutes, 
@@ -2336,14 +2420,7 @@ async function loadAllStorage() {
       }
     }
     if (Array.isArray(storedReports)) {
-      savedReports = storedReports.map((r) => {
-        const fList = Array.isArray(r.fotos) ? r.fotos : [];
-        return {
-          ...r,
-          fotos: fList,
-          cloudPhotoCount: fList.length > 0 ? fList.length : Number(r.cloudPhotoCount || 0)
-        };
-      });
+      savedReports = storedReports.map((r) => normalizeReport(r));
     }
   } catch (e) {
     console.error('Fehler beim Laden des Archivs aus IndexedDB:', e);
@@ -2360,23 +2437,7 @@ async function loadAllStorage() {
       }
     }
     if (storedDraft && Array.isArray(storedDraft.positionen)) {
-      storedDraft.fotos = Array.isArray(storedDraft.fotos) ? storedDraft.fotos : [];
-      storedDraft.signatures = {
-        contractor: '',
-        customer: '',
-        contractorPlaceDate: buildDefaultSignaturePlaceDate('contractor', storedDraft),
-        customerPlaceDate: buildDefaultSignaturePlaceDate('customer', storedDraft),
-        ...(storedDraft.signatures || {})
-      };
-      storedDraft.billing = {
-        hourlyRate: Number(masterData.billing.hourlyRate ?? 68),
-        travelCost: 0,
-        travelKm: '',
-        materialCost: 0,
-        vatRate: Number(masterData.billing.vatRate ?? 19),
-        ...(storedDraft.billing || {})
-      };
-      currentReport = storedDraft;
+      currentReport = normalizeReport(storedDraft);
     }
   } catch (e) {
     console.error('Fehler beim Laden des Entwurfs aus IndexedDB:', e);
@@ -2419,23 +2480,40 @@ return JSON.stringify(copy);
 return stripMeta(report) !== stripMeta(saved); 
 } 
 
-async function saveDraft() {
-  try {
-    currentReport.updatedAt = new Date().toISOString();
-    if (Array.isArray(currentReport.fotos) && currentReport.fotos.length > 0) {
-      currentReport.cloudPhotoCount = currentReport.fotos.length;
-    } else if (!currentReport.cloudPhotoCount) {
-      currentReport.cloudPhotoCount = 0;
-    }
-    await idbStore.set(STORAGE_KEY_DRAFT, currentReport);
-    updateStorageQuotaUI();
-    updateArchiveBadge();
-    return true;
-  } catch (e) {
-    showToast('Fehler beim lokalen Speichern in IndexedDB.', 'error');
-    return false;
+let draftSaveQueue = Promise.resolve(true);
+let hasPendingDraftWrite = false;
+
+function saveDraft() {
+  hasPendingDraftWrite = true;
+  currentReport.updatedAt = new Date().toISOString();
+  if (Array.isArray(currentReport.fotos) && currentReport.fotos.length > 0) {
+    currentReport.cloudPhotoCount = currentReport.fotos.length;
+  } else if (!currentReport.cloudPhotoCount) {
+    currentReport.cloudPhotoCount = 0;
   }
-} 
+  const snapshotToPersist = JSON.parse(JSON.stringify(currentReport));
+  draftSaveQueue = draftSaveQueue.then(async () => {
+    try {
+      await idbStore.set(STORAGE_KEY_DRAFT, snapshotToPersist);
+      hasPendingDraftWrite = false;
+      updateStorageQuotaUI();
+      updateArchiveBadge();
+      return true;
+    } catch (e) {
+      hasPendingDraftWrite = false;
+      showToast('Fehler beim lokalen Speichern in IndexedDB.', 'error');
+      return false;
+    }
+  });
+  return draftSaveQueue;
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (hasPendingDraftWrite) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+}); 
 
 function syncReportToMasterData() { 
 let changed = false; 
@@ -3365,12 +3443,12 @@ return `${d}.${m}.${y} ${hh}:${mm}`;
 
 function compressImageFile(file, maxSize = 640, quality = 0.55, stampText = '') { 
 return new Promise((resolve, reject) => { 
-const reader = new FileReader(); 
-reader.onload = (event) => { 
+const objectUrl = URL.createObjectURL(file);
 const img = new Image(); 
 img.onload = () => { 
-let width = img.width || 640; 
-let height = img.height || 480; 
+try {
+let width = img.naturalWidth || img.width || 640; 
+let height = img.naturalHeight || img.height || 480; 
 
 if (width >= height && width > maxSize) { 
 height = Math.round((height * maxSize) / width); 
@@ -3415,13 +3493,20 @@ ctx.fillText(stampText, boxX + padX, boxY + boxH / 2);
 } 
 
 const compressedDataUrl = canvas.toDataURL('image/jpeg', quality); 
+canvas.width = 0;
+canvas.height = 0;
+URL.revokeObjectURL(objectUrl);
 resolve({ dataUrl: compressedDataUrl, width, height }); 
+} catch (err) {
+URL.revokeObjectURL(objectUrl);
+reject(err);
+}
 }; 
-img.onerror = (err) => reject(err); 
-img.src = event.target.result; 
-}; 
-reader.onerror = (err) => reject(err); 
-reader.readAsDataURL(file); 
+img.onerror = (err) => {
+URL.revokeObjectURL(objectUrl);
+reject(err); 
+};
+img.src = objectUrl; 
 }); 
 } 
 
@@ -4265,6 +4350,13 @@ savedReports[idx] = clone;
 savedReports[idx] = clone; 
 } 
 } else { 
+// Offline-Kollisionsschutz: Falls ID inzwischen durch Sync vergeben wurde, hochzählen
+while (savedReports.some((r) => r.id === clone.id)) {
+const freshId = generateNextDocumentId(true);
+currentReport.id = freshId;
+clone.id = freshId;
+renderHeaderFields();
+}
 savedReports.unshift(clone); 
 } 
 
@@ -4305,7 +4397,7 @@ signatureEditMode.contractor = false;
 signatureEditMode.customer = false; 
 currentReport = createEmptyReport(true); 
 activePositionIndex = 0; 
-saveDraft(); 
+await saveDraft(); 
 renderHeaderFields(); 
 applyQuickChipsCollapseState(); 
 applySignaturesCollapseState(); 
@@ -4506,6 +4598,19 @@ let lastY = 0;
 
 let lastRenderedWidth = 0; 
 
+const syncPrintSigImage = (dataUrl) => {
+const boxEl = document.getElementById(`sig-box-${role}`);
+const imgEl = document.getElementById(`print-sig-img-${role}`);
+if (!boxEl || !imgEl) return;
+if (dataUrl && dataUrl.includes(',')) {
+  imgEl.src = dataUrl;
+  boxEl.classList.add('has-print-img');
+} else {
+  imgEl.removeAttribute('src');
+  boxEl.classList.remove('has-print-img');
+}
+};
+
 const resizeCanvas = (preserveDataUrl = null, forceRedraw = false) => { 
 const rect = canvas.getBoundingClientRect(); 
 if (rect.width === 0 || rect.height === 0) return; 
@@ -4514,6 +4619,15 @@ if (!forceRedraw && lastRenderedWidth === currentWidth && preserveDataUrl === nu
 return; 
 } 
 lastRenderedWidth = currentWidth; 
+
+// Aktuellen Canvas-Inhalt vor dem Löschen durch Größenänderung retten
+let existingBackup = '';
+if (preserveDataUrl === null) {
+  existingBackup = currentReport?.signatures?.[role] || '';
+  if (!existingBackup && canvas.width > 0 && canvas.height > 0) {
+    try { existingBackup = canvas.toDataURL('image/png'); } catch (e) {}
+  }
+}
 
 const dpr = Math.max(window.devicePixelRatio || 1, 2); 
 canvas.width = Math.round(rect.width * dpr); 
@@ -4525,9 +4639,8 @@ ctx.lineJoin = 'round';
 ctx.lineWidth = 2.1; 
 ctx.strokeStyle = '#0f172a'; 
 
-const dataToDraw = preserveDataUrl !== null 
-? preserveDataUrl 
-: (currentReport?.signatures?.[role] || ''); 
+const dataToDraw = preserveDataUrl !== null ? preserveDataUrl : existingBackup; 
+syncPrintSigImage(dataToDraw);
 
 if (dataToDraw) { 
 const img = new Image(); 
@@ -4583,7 +4696,9 @@ const finishStroke = () => {
 if (!isDrawing) return; 
 isDrawing = false; 
 if (!currentReport.signatures) currentReport.signatures = { contractor: '', customer: '' }; 
-currentReport.signatures[role] = canvas.toDataURL('image/png'); 
+const sigUrl = canvas.toDataURL('image/png');
+currentReport.signatures[role] = sigUrl; 
+syncPrintSigImage(sigUrl);
 saveDraft(); 
 }; 
 
@@ -4596,6 +4711,7 @@ const rect = canvas.getBoundingClientRect();
 ctx.clearRect(0, 0, rect.width || canvas.width, rect.height || canvas.height); 
 if (!currentReport.signatures) currentReport.signatures = { contractor: '', customer: '' }; 
 currentReport.signatures[role] = ''; 
+syncPrintSigImage('');
 if (placeholder) placeholder.classList.remove('hidden'); 
 saveDraft(); 
 }, 
@@ -4773,9 +4889,16 @@ insideHorizontal: { style: BorderStyle.SINGLE, size: 3, color: 'F1F5F9' },
 insideVertical: noBorderSide 
 }; 
 
+// DIN-A4 Nutzbreite in DXA: 11906 - 680 (links) - 680 (rechts) = 10546 DXA
+const PAGE_CONTENT_DXA = 10546;
+const pctToDxa = (pct) => Math.round((PAGE_CONTENT_DXA * pct) / 100);
+const isValidImageDataUrl = (url) => typeof url === 'string' && /^data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\r\n]+$/.test(url.trim()) && url.split(',')[1].length > 20;
+
 const makeTextLines = (rawText, opts = {}) => { 
 const lines = String(rawText ?? '').split(/\r?\n/); 
 return lines.map((line, i) => new Paragraph({ 
+keepLines: true,
+keepNext: Boolean(opts.keepNext),
 spacing: { 
 before: i === 0 ? (opts.spaceBefore || 0) : 0, 
 after: i < lines.length - 1 ? 45 : (opts.spaceAfter || 0), 
@@ -4876,8 +4999,10 @@ if (rightHeaderChildren.length === 0) {
 rightHeaderChildren.push(new Paragraph({ children: [] })); 
 } 
 
+const lhCols = [pctToDxa(11), pctToDxa(51), PAGE_CONTENT_DXA - pctToDxa(11) - pctToDxa(51)];
 const letterheadTable = new Table({ 
-width: { size: 100, type: WidthType.PERCENTAGE }, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
+columnWidths: lhCols,
 borders: { 
 top: noBorderSide, 
 left: noBorderSide, 
@@ -4888,21 +5013,22 @@ bottom: { style: BorderStyle.SINGLE, size: 14, color: PALETTE.primary }
 }, 
 rows: [ 
 new TableRow({ 
+cantSplit: true,
 children: [ 
 new TableCell({ 
-width: { size: 11, type: WidthType.PERCENTAGE }, 
+width: { size: lhCols[0], type: WidthType.DXA }, 
 verticalAlign: VerticalAlign.CENTER, 
 margins: { bottom: 130, right: 60 }, 
 children: logoCellChildren 
 }), 
 new TableCell({ 
-width: { size: 51, type: WidthType.PERCENTAGE }, 
+width: { size: lhCols[1], type: WidthType.DXA }, 
 verticalAlign: VerticalAlign.CENTER, 
 margins: { bottom: 130, left: 40, right: 80 }, 
 children: companyInfoChildren 
 }), 
 new TableCell({ 
-width: { size: 38, type: WidthType.PERCENTAGE }, 
+width: { size: lhCols[2], type: WidthType.DXA }, 
 verticalAlign: VerticalAlign.CENTER, 
 margins: { bottom: 130 }, 
 children: rightHeaderChildren 
@@ -4913,14 +5039,17 @@ children: rightHeaderChildren
 }); 
 
 // 2. Dokumenttitel-Banner mit Beleg-Badge rechts 
+const titleCols = [pctToDxa(65), PAGE_CONTENT_DXA - pctToDxa(65)];
 const titleTable = new Table({ 
-width: { size: 100, type: WidthType.PERCENTAGE }, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
+columnWidths: titleCols,
 borders: noBorders, 
 rows: [ 
 new TableRow({ 
+cantSplit: true,
 children: [ 
 new TableCell({ 
-width: { size: 65, type: WidthType.PERCENTAGE }, 
+width: { size: titleCols[0], type: WidthType.DXA }, 
 verticalAlign: VerticalAlign.CENTER, 
 margins: { top: 180, bottom: 130 }, 
 children: [ 
@@ -4935,7 +5064,7 @@ children: [new TextRun({ text: 'Nachweis über ausgeführte Handwerksleistungen,
 ] 
 }), 
 new TableCell({ 
-width: { size: 35, type: WidthType.PERCENTAGE }, 
+width: { size: titleCols[1], type: WidthType.DXA }, 
 verticalAlign: VerticalAlign.CENTER, 
 shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft }, 
 borders: { 
@@ -4970,14 +5099,17 @@ new TextRun({ text: germanDate, bold: true, size: 19, color: PALETTE.dark, font:
 }); 
 
 // 3. Auftragsinformationen-Karte (2-spaltig für Kunde & Projekt, volle Breite für Einsatzort) 
+const metaCols = [pctToDxa(50), PAGE_CONTENT_DXA - pctToDxa(50)];
 const metaTable = new Table({ 
-width: { size: 100, type: WidthType.PERCENTAGE }, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
+columnWidths: metaCols,
 borders: cardBorders, 
 rows: [ 
 new TableRow({ 
+cantSplit: true,
 children: [ 
 new TableCell({ 
-width: { size: 50, type: WidthType.PERCENTAGE }, 
+width: { size: metaCols[0], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: PALETTE.surface }, 
 margins: { top: 85, bottom: 85, left: 130, right: 110 }, 
 children: [ 
@@ -4989,7 +5121,7 @@ children: [new TextRun({ text: 'KUNDE / AUFTRAGGEBER', bold: true, size: 14, col
 ] 
 }), 
 new TableCell({ 
-width: { size: 50, type: WidthType.PERCENTAGE }, 
+width: { size: metaCols[1], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: PALETTE.surface }, 
 borders: { 
 left: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight } 
@@ -5006,9 +5138,11 @@ children: [new TextRun({ text: 'PROJEKT / BAUVORHABEN', bold: true, size: 14, co
 ] 
 }), 
 new TableRow({ 
+cantSplit: true,
 children: [ 
 new TableCell({ 
 columnSpan: 2, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: 'FFFFFF' }, 
 margins: { top: 80, bottom: 85, left: 130, right: 130 }, 
 children: [ 
@@ -5029,11 +5163,13 @@ const isFullMode = timeMode === 'full';
 const isDurationOnly = timeMode === 'duration_only'; 
 const isNoTimeMode = timeMode === 'none'; 
 
-const colWidths = isFullMode 
+const colWidthsPct = isFullMode 
 ? [5, 8, 8, 8, 9, 14, 28, 20] 
 : isDurationOnly 
 ? [6, 11, 16, 39, 28] 
 : [7, 17, 45, 31]; 
+const colWidths = colWidthsPct.map((p) => pctToDxa(p));
+colWidths[colWidths.length - 1] += PAGE_CONTENT_DXA - colWidths.reduce((a, b) => a + b, 0); 
 
 const posHeaderLabels = isFullMode 
 ? ['Pos.', 'Start', 'Ende', 'Pause', 'Dauer', 'Qualifikation', 'Tätigkeit', 'Material'] 
@@ -5048,7 +5184,7 @@ const posRows = [
 new TableRow({ 
 tableHeader: true, 
 children: posHeaderLabels.map((label, cIdx) => new TableCell({ 
-width: { size: colWidths[cIdx], type: WidthType.PERCENTAGE }, 
+width: { size: colWidths[cIdx], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: PALETTE.primary }, 
 verticalAlign: VerticalAlign.CENTER, 
 margins: { top: 95, bottom: 95, left: 70, right: 70 }, 
@@ -5113,7 +5249,7 @@ children: rowValues.map((val, cIdx) => {
 const isCenter = cIdx === posColIdx || cIdx === durColIdx || (isFullMode && cIdx >= 1 && cIdx <= 3); 
 const isAccentCell = cIdx === durColIdx; 
 return new TableCell({ 
-width: { size: colWidths[cIdx], type: WidthType.PERCENTAGE }, 
+width: { size: colWidths[cIdx], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: isAccentCell ? PALETTE.primarySoft : rowFill }, 
 verticalAlign: VerticalAlign.TOP, 
 margins: { top: 80, bottom: 80, left: 70, right: 70 }, 
@@ -5217,7 +5353,8 @@ children: makeTextLines(
 } 
 
 const positionsTable = new Table({ 
-width: { size: 100, type: WidthType.PERCENTAGE }, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
+columnWidths: colWidths,
 borders: modernTableBorders, 
 rows: posRows 
 }); 
@@ -5257,8 +5394,10 @@ const billRowsData = [
 ['GESAMTBETRAG BRUTTO', formatEuro(bill.totalGross), 'total'] 
 ]; 
 
+const billCols = [pctToDxa(75), PAGE_CONTENT_DXA - pctToDxa(75)];
 const billingTable = new Table({ 
-width: { size: 100, type: WidthType.PERCENTAGE }, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
+columnWidths: billCols,
 borders: { 
 top: { style: BorderStyle.SINGLE, size: 6, color: PALETTE.emeraldMid }, 
 bottom: { style: BorderStyle.SINGLE, size: 8, color: PALETTE.emeraldMid }, 
@@ -5286,7 +5425,7 @@ return new TableRow({
 cantSplit: true, 
 children: [ 
 new TableCell({ 
-width: { size: 75, type: WidthType.PERCENTAGE }, 
+width: { size: billCols[0], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill }, 
 margins: { top: isTotal ? 80 : 65, bottom: isTotal ? 80 : 65, left: 120, right: 100 }, 
 children: makeTextLines(lbl, { 
@@ -5296,7 +5435,7 @@ color: isTotal ? PALETTE.emeraldDark : PALETTE.text
 }) 
 }), 
 new TableCell({ 
-width: { size: 25, type: WidthType.PERCENTAGE }, 
+width: { size: billCols[1], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill }, 
 margins: { top: isTotal ? 80 : 65, bottom: isTotal ? 80 : 65, left: 100, right: 120 }, 
 children: makeTextLines(val, { 
@@ -5337,6 +5476,7 @@ font: 'Segoe UI'
 }) 
 ); 
 
+const sigCols = [pctToDxa(48), pctToDxa(4), PAGE_CONTENT_DXA - pctToDxa(48) - pctToDxa(4)];
 const buildSigCell = (dataUrl, placeDateText, roleTitle, subLabel) => { 
 const cellParas = [ 
 new Paragraph({ 
@@ -5375,7 +5515,7 @@ children: [new TextRun({ text: subLabel, size: 16, color: PALETTE.muted, font: '
 })); 
 
 return new TableCell({ 
-width: { size: 48, type: WidthType.PERCENTAGE }, 
+width: { size: sigCols[0], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: PALETTE.surface }, 
 borders: { 
 top: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight }, 
@@ -5389,21 +5529,22 @@ children: cellParas
 }; 
 
 const signaturesTable = new Table({ 
-width: { size: 100, type: WidthType.PERCENTAGE }, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
+columnWidths: sigCols,
 borders: noBorders, 
 rows: [ 
 new TableRow({ 
 cantSplit: true, 
 children: [ 
 buildSigCell( 
-hasContractorSig ? sigs.contractor : '', 
+isValidImageDataUrl(sigs.contractor) ? sigs.contractor : '', 
 sigs.contractorPlaceDate || buildDefaultSignaturePlaceDate('contractor', currentReport), 
 'Auftragnehmer', 
 `Ort, Datum / Unterschrift (${comp.name || DEFAULT_COMPANY_DATA.name})` 
 ), 
-new TableCell({ width: { size: 4, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [] })] }), 
+new TableCell({ width: { size: sigCols[1], type: WidthType.DXA }, children: [new Paragraph({ children: [] })] }), 
 buildSigCell( 
-hasCustomerSig ? sigs.customer : '', 
+isValidImageDataUrl(sigs.customer) ? sigs.customer : '', 
 sigs.customerPlaceDate || buildDefaultSignaturePlaceDate('customer', currentReport), 
 'Auftraggeber', 
 'Ort, Datum / Unterschrift Kunde' 
@@ -5423,10 +5564,12 @@ children: [new PageBreak()]
 }), 
 new Paragraph({ 
 spacing: { after: 30 }, 
+keepNext: true,
 children: [new TextRun({ text: 'ANLAGE: FOTODOKUMENTATION', bold: true, size: 28, color: PALETTE.dark, font: 'Segoe UI' })] 
 }), 
 new Paragraph({ 
 spacing: { after: 150 }, 
+keepNext: true,
 border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: PALETTE.primary } }, 
 children: [new TextRun({ 
 text: `Beleg-Nr.: ${currentReport.id || '-'} • Datum: ${germanDate} • Kunde: ${currentReport.kunde || '-'}`, 
@@ -5437,18 +5580,19 @@ font: 'Segoe UI'
 }) 
 ); 
 
+const photoCols = [pctToDxa(40), PAGE_CONTENT_DXA - pctToDxa(40)];
 const photoTableRows = [ 
 new TableRow({ 
 tableHeader: true, 
 children: [ 
 new TableCell({ 
-width: { size: 40, type: WidthType.PERCENTAGE }, 
+width: { size: photoCols[0], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: PALETTE.primary }, 
 margins: { top: 85, bottom: 85, left: 110, right: 110 }, 
 children: makeTextLines('BESCHREIBUNG & AUFNAHMEDATEN', { bold: true, size: 15, color: 'FFFFFF' }) 
 }), 
 new TableCell({ 
-width: { size: 60, type: WidthType.PERCENTAGE }, 
+width: { size: photoCols[1], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: PALETTE.primary }, 
 margins: { top: 85, bottom: 85, left: 110, right: 110 }, 
 children: makeTextLines('FOTO-NACHWEIS', { bold: true, size: 15, color: 'FFFFFF' }) 
@@ -5488,12 +5632,21 @@ children: [new TextRun({ text: metaParts.join('\n'), size: 15, color: PALETTE.mu
 
 let imgPara; 
 try { 
+if (!isValidImageDataUrl(photo.dataUrl)) throw new Error('Ungültige Bilddaten');
+const maxPhotoH = 260;
+let finalW = targetW;
+let finalH = targetH;
+if (finalH > maxPhotoH) {
+  finalW = Math.round((finalW * maxPhotoH) / finalH);
+  finalH = maxPhotoH;
+}
 imgPara = new Paragraph({ 
 alignment: AlignmentType.CENTER, 
+keepLines: true,
 children: [ 
 new ImageRun({ 
 data: dataUrlToUint8Array(photo.dataUrl), 
-transformation: { width: targetW, height: targetH } 
+transformation: { width: finalW, height: finalH } 
 }) 
 ] 
 }); 
@@ -5505,13 +5658,13 @@ photoTableRows.push(new TableRow({
 cantSplit: true, 
 children: [ 
 new TableCell({ 
-width: { size: 40, type: WidthType.PERCENTAGE }, 
+width: { size: photoCols[0], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: idx % 2 === 1 ? PALETTE.surface : 'FFFFFF' }, 
 margins: { top: 100, bottom: 100, left: 110, right: 110 }, 
 children: descParas 
 }), 
 new TableCell({ 
-width: { size: 60, type: WidthType.PERCENTAGE }, 
+width: { size: photoCols[1], type: WidthType.DXA }, 
 shading: { type: ShadingType.CLEAR, fill: idx % 2 === 1 ? PALETTE.surface : 'FFFFFF' }, 
 margins: { top: 100, bottom: 100, left: 110, right: 110 }, 
 children: [imgPara] 
@@ -5521,7 +5674,8 @@ children: [imgPara]
 }); 
 
 docChildren.push(new Table({ 
-width: { size: 100, type: WidthType.PERCENTAGE }, 
+width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
+columnWidths: photoCols,
 borders: modernTableBorders, 
 rows: photoTableRows 
 })); 
@@ -5859,11 +6013,20 @@ right: { style: 'thin', color: { argb: 'FFF1F5F9' } }
 }; 
 }); 
 
+const calcWrappedLines = (txt, colWidth) => {
+const usable = Math.max(8, colWidth - 3);
+return String(txt || '').split(/\r?\n/).reduce((sum, seg) => {
+  return sum + Math.max(1, Math.ceil(seg.length / usable));
+}, 0);
+};
 const maxLines = Math.max( 
 1, 
-...[pos.taetigkeit, pos.material, pos.sonstiges].map((t) => String(t || '').split(/\r?\n/).length) 
+calcWrappedLines(qualText, 18),
+calcWrappedLines(pos.taetigkeit, 38),
+calcWrappedLines(pos.material, 30),
+calcWrappedLines(pos.sonstiges, 26)
 ); 
-row.height = Math.max(22, maxLines * 15 + 6); 
+row.height = Math.max(22, maxLines * 15 + 8); 
 curRow++; 
 }); 
 
@@ -5986,7 +6149,9 @@ sheet.getCell(`F${sigLineRow}`).border = { top: { style: 'thin', color: { argb: 
 // Zweites Arbeitsblatt für Fotodokumentation (falls Fotos vorhanden) 
 const photos = Array.isArray(currentReport.fotos) ? currentReport.fotos : []; 
 if (photos.length > 0) { 
-const photoSheet = workbook.addWorksheet('Fotodokumentation'); 
+const photoSheet = workbook.addWorksheet('Fotodokumentation', {
+pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+}); 
 photoSheet.columns = [ 
 { width: 10 }, 
 { width: 42 }, 
@@ -6011,14 +6176,14 @@ c.alignment = { vertical: 'middle', horizontal: idx === 0 ? 'center' : 'left' };
 let pRowIdx = 4; 
 photos.forEach((photo, idx) => { 
 const r = photoSheet.getRow(pRowIdx); 
-r.height = 175; 
 r.getCell(1).value = `Foto ${idx + 1}`; 
 r.getCell(1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; 
 r.getCell(1).alignment = { vertical: 'top', horizontal: 'center' }; 
 
 const tagPart = photo.tag ? `[${photo.tag.toUpperCase()}]\n` : ''; 
 const metaPart = [photo.timestamp, photo.gpsText ? `GPS: ${photo.gpsText}` : ''].filter(Boolean).join(' • '); 
-r.getCell(2).value = `${tagPart}${(photo.caption || '').trim() || 'Ohne Beschreibung'}${metaPart ? `\n\n(${metaPart})` : ''}`; 
+const descFullText = `${tagPart}${(photo.caption || '').trim() || 'Ohne Beschreibung'}${metaPart ? `\n\n(${metaPart})` : ''}`;
+r.getCell(2).value = descFullText; 
 r.getCell(2).font = { name: 'Calibri', size: 10, color: { argb: 'FF1E293B' } }; 
 r.getCell(2).alignment = { vertical: 'top', wrapText: true }; 
 
@@ -6031,14 +6196,19 @@ right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
 }; 
 } 
 
+let imgHeightPt = 165;
 if (photo.dataUrl && photo.dataUrl.includes(',')) { 
 try { 
 const extMatch = photo.dataUrl.match(/^data:image\/(png|jpe?g)/i); 
 const ext = extMatch && extMatch[1].toLowerCase() === 'png' ? 'png' : 'jpeg'; 
 const origW = photo.width || 800; 
 const origH = photo.height || 600; 
-const targetH = 215; 
-const targetW = Math.min(340, Math.round((origW * targetH) / origH)); 
+const maxW = 330;
+const maxH = 225;
+const ratio = Math.min(maxW / origW, maxH / origH);
+const targetW = Math.max(40, Math.round(origW * ratio));
+const targetH = Math.max(40, Math.round(origH * ratio));
+imgHeightPt = Math.ceil(targetH * 0.75) + 14;
 
 const imgId = workbook.addImage({ base64: photo.dataUrl, extension: ext }); 
 photoSheet.addImage(imgId, { 
@@ -6047,6 +6217,8 @@ ext: { width: targetW, height: targetH }
 }); 
 } catch (e) {} 
 } 
+const textHeightPt = calcWrappedLines(descFullText, 42) * 15 + 16;
+r.height = Math.max(80, imgHeightPt, textHeightPt);
 pRowIdx++; 
 }); 
 } 
@@ -6305,11 +6477,19 @@ buttonEl.classList.add('bg-rose-100', 'text-rose-700', 'border-rose-300', 'anima
 showToast('Bitte jetzt sprechen...', 'info'); 
 
 recognition.onresult = (event) => { 
-const transcript = event.results[0][0].transcript; 
-if (transcript && currentReport.positionen[posIndex]) { 
+let finalTranscript = '';
+for (let i = event.resultIndex || 0; i < event.results.length; i++) {
+  if (event.results[i].isFinal) {
+    finalTranscript += event.results[i][0].transcript;
+  }
+}
+if (!finalTranscript && event.results[0]?.[0]?.transcript) {
+  finalTranscript = event.results[0][0].transcript;
+}
+if (finalTranscript && currentReport.positionen[posIndex]) { 
 const prev = currentReport.positionen[posIndex][fieldName] || ''; 
 const sep = prev && !prev.endsWith(' ') && !prev.endsWith('\n') ? ' ' : ''; 
-currentReport.positionen[posIndex][fieldName] = prev + sep + transcript.trim(); 
+currentReport.positionen[posIndex][fieldName] = prev + sep + finalTranscript.trim(); 
 saveDraft(); 
 renderPositions(); 
 showToast('Spracheingabe übernommen.', 'success'); 
@@ -6317,7 +6497,9 @@ showToast('Spracheingabe übernommen.', 'success');
 }; 
 
 recognition.onerror = (event) => { 
-if (event.error !== 'aborted') { 
+if (event.error === 'no-speech') {
+showToast('Keine Sprache erkannt.', 'info');
+} else if (event.error !== 'aborted') { 
 showToast('Mikrofon-Fehler oder keine Berechtigung.', 'error'); 
 } 
 stopActiveSpeech(); 
@@ -7518,27 +7700,7 @@ if (!found) return;
 if (action === 'load' || action === 'export') { 
 signatureEditMode.contractor = false; 
 signatureEditMode.customer = false; 
-currentReport = JSON.parse(JSON.stringify(found)); 
-currentReport.fotos = Array.isArray(currentReport.fotos) ? currentReport.fotos : [];
-if (currentReport.fotos.length > 0) {
-  currentReport.cloudPhotoCount = currentReport.fotos.length;
-} 
-currentReport.signatures = { 
-contractor: '', 
-customer: '', 
-contractorPlaceDate: buildDefaultSignaturePlaceDate('contractor', currentReport), 
-customerPlaceDate: buildDefaultSignaturePlaceDate('customer', currentReport), 
-...(currentReport.signatures || {}) 
-}; 
-const defBill = masterData.billing || DEFAULT_BILLING_DATA; 
-currentReport.billing = { 
-hourlyRate: Number(defBill.hourlyRate ?? 68), 
-travelCost: 0, 
-travelKm: '', 
-materialCost: 0, 
-vatRate: Number(defBill.vatRate ?? 19), 
-...(currentReport.billing || {}) 
-}; 
+currentReport = normalizeReport(JSON.parse(JSON.stringify(found))); 
 activePositionIndex = 0; 
 saveDraft(); 
 renderHeaderFields(); 
@@ -7912,94 +8074,71 @@ renderMasterDataUI();
 renderPositions(); 
 updateTotals(); 
 }, 
-applyCloudReports: (remoteReportsList) => { 
-if (!Array.isArray(remoteReportsList)) return; 
-let changed = false; 
-remoteReportsList.forEach((rem) => { 
-if (!rem || !rem.id) return; 
-const normalized = { 
-...rem, 
-fotos: Array.isArray(rem.fotos) ? rem.fotos : [] 
-}; 
-const idx = savedReports.findIndex((r) => r.id === normalized.id); 
-if (idx === -1) { 
-savedReports.push(normalized); 
-changed = true; 
-} else { 
-const localTs = new Date(savedReports[idx].updatedAt || 0).getTime(); 
-const remoteTs = new Date(normalized.updatedAt || 0).getTime(); 
-if (remoteTs > localTs + 3000) { 
-if (normalized.fotos.length === 0 && Array.isArray(savedReports[idx].fotos) && savedReports[idx].fotos.length > 0) { 
-normalized.fotos = savedReports[idx].fotos; 
-} 
-savedReports[idx] = normalized; 
-changed = true; 
-} else if (normalized.fotos.length === 0 && Array.isArray(savedReports[idx].fotos) && savedReports[idx].fotos.length > 0) {
-// Lokale Fotos behalten, auch wenn Cloud-Snapshot nur Metadaten enthält
-if (Number(savedReports[idx].cloudPhotoCount || 0) !== savedReports[idx].fotos.length) {
-  savedReports[idx].cloudPhotoCount = savedReports[idx].fotos.length;
-  changed = true;
+_mergeRemoteReportsList: (remoteReportsList) => {
+let changed = false;
+remoteReportsList.forEach((rem) => {
+if (!rem || !rem.id) return;
+const normalized = normalizeReport(rem);
+const idx = savedReports.findIndex((r) => r.id === normalized.id);
+if (idx === -1) {
+savedReports.push(normalized);
+changed = true;
+} else {
+const localRep = savedReports[idx];
+const localTs = new Date(localRep.updatedAt || 0).getTime();
+const remoteTs = new Date(normalized.updatedAt || 0).getTime();
+if (remoteTs > localTs + 3000) {
+if (normalized.fotos.length === 0 && Array.isArray(localRep.fotos) && localRep.fotos.length > 0) {
+normalized.fotos = localRep.fotos;
+normalized.cloudPhotoCount = localRep.fotos.length;
 }
-} 
-} 
-}); 
-if (changed) { 
-savedReports.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)); 
-idbStore.set(STORAGE_KEY_REPORTS, savedReports).catch((e) => console.warn('IndexedDB Sync-Fehler:', e)); 
-updateArchiveBadge(); 
-updateStorageQuotaUI(); 
-const histDrawer = document.getElementById('history-drawer'); 
-if (histDrawer && !histDrawer.classList.contains('hidden')) { 
-renderHistoryList(document.getElementById('history-search').value); 
-} 
-} 
-}, 
-syncCloudReportsSnapshot: (remoteReportsList) => { 
-if (!Array.isArray(remoteReportsList)) return; 
-const remoteIds = new Set(remoteReportsList.map((r) => r?.id).filter(Boolean)); 
-let changed = false; 
-
-remoteReportsList.forEach((rem) => { 
-if (!rem || !rem.id) return; 
-const normalized = { 
-...rem, 
-fotos: Array.isArray(rem.fotos) ? rem.fotos : [] 
-}; 
-const idx = savedReports.findIndex((r) => r.id === normalized.id); 
-if (idx === -1) { 
-savedReports.push(normalized); 
-changed = true; 
-} else { 
-const localTs = new Date(savedReports[idx].updatedAt || 0).getTime(); 
-const remoteTs = new Date(normalized.updatedAt || 0).getTime(); 
-if (remoteTs > localTs + 3000) { 
-if (normalized.fotos.length === 0 && Array.isArray(savedReports[idx].fotos) && savedReports[idx].fotos.length > 0) { 
-normalized.fotos = savedReports[idx].fotos; 
-} 
-savedReports[idx] = normalized; 
-changed = true; 
-} else if (normalized.fotos.length === 0 && Array.isArray(savedReports[idx].fotos) && savedReports[idx].fotos.length > 0) {
-// Lokale Fotos behalten, auch wenn Cloud-Snapshot nur Metadaten enthält
-if (Number(savedReports[idx].cloudPhotoCount || 0) !== savedReports[idx].fotos.length) {
-  savedReports[idx].cloudPhotoCount = savedReports[idx].fotos.length;
-  changed = true;
+if (!normalized.signatures.contractor && localRep.signatures?.contractor) {
+normalized.signatures.contractor = localRep.signatures.contractor;
 }
-} 
-} 
-}); 
-
-if (changed) { 
-savedReports.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)); 
-idbStore.set(STORAGE_KEY_REPORTS, savedReports).catch((e) => console.warn('IndexedDB Sync-Fehler:', e)); 
-updateArchiveBadge(); 
-updateStorageQuotaUI(); 
-const histDrawer = document.getElementById('history-drawer'); 
-if (histDrawer && !histDrawer.classList.contains('hidden')) { 
-renderHistoryList(document.getElementById('history-search').value); 
-} 
-} 
-
-return remoteIds; 
+if (!normalized.signatures.customer && localRep.signatures?.customer) {
+normalized.signatures.customer = localRep.signatures.customer;
+}
+savedReports[idx] = normalized;
+changed = true;
+} else {
+if (!localRep.signatures) localRep.signatures = { contractor: '', customer: '' };
+if (!localRep.signatures.contractor && normalized.signatures?.contractor) {
+localRep.signatures.contractor = normalized.signatures.contractor;
+changed = true;
+}
+if (!localRep.signatures.customer && normalized.signatures?.customer) {
+localRep.signatures.customer = normalized.signatures.customer;
+changed = true;
+}
+if (normalized.fotos.length === 0 && Array.isArray(localRep.fotos) && localRep.fotos.length > 0) {
+if (Number(localRep.cloudPhotoCount || 0) !== localRep.fotos.length) {
+localRep.cloudPhotoCount = localRep.fotos.length;
+changed = true;
+}
+}
+}
+}
+});
+if (changed) {
+savedReports.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+idbStore.set(STORAGE_KEY_REPORTS, savedReports).catch((e) => console.warn('IndexedDB Sync-Fehler:', e));
+updateArchiveBadge();
+updateStorageQuotaUI();
+const histDrawer = document.getElementById('history-drawer');
+if (histDrawer && !histDrawer.classList.contains('hidden')) {
+renderHistoryList(document.getElementById('history-search').value);
+}
+}
+},
+applyCloudReports: (remoteReportsList) => {
+if (!Array.isArray(remoteReportsList)) return;
+window.StundenzettelApp._mergeRemoteReportsList(remoteReportsList);
+},
+syncCloudReportsSnapshot: (remoteReportsList) => {
+if (!Array.isArray(remoteReportsList)) return;
+const remoteIds = new Set(remoteReportsList.map((r) => r?.id).filter(Boolean));
+window.StundenzettelApp._mergeRemoteReportsList(remoteReportsList);
+return remoteIds;
 }, 
 removeCloudReportLocally: (reportId) => { 
 const before = savedReports.length; 
@@ -8147,6 +8286,14 @@ serverUpdatedAt: serverTimestamp()
 const approxBytes = new TextEncoder().encode(JSON.stringify(cleanReport)).length; 
 if (approxBytes > 900000) { 
 console.warn(`Firestore 1-MB-Schutz aktiv (${approxBytes} Bytes): Base64-Signaturen werden nur lokal gespeichert.`); 
+if (payload.signatures && typeof payload.signatures === "object") {
+  if (typeof payload.signatures.contractor === "string" && payload.signatures.contractor.startsWith("data:")) {
+    payload.signatures.contractor = "";
+  }
+  if (typeof payload.signatures.customer === "string" && payload.signatures.customer.startsWith("data:")) {
+    payload.signatures.customer = "";
+  }
+}
 if (typeof payload.unterschriftAuftragnehmer === "string" && payload.unterschriftAuftragnehmer.startsWith("data:")) { 
 payload.unterschriftAuftragnehmer = ""; 
 } 
