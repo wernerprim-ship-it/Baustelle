@@ -3,7 +3,38 @@
 
 <head> 
 <meta charset="UTF-8" /> 
-<meta name="viewport" content="width=device-width, initial-scale=1.0" /> 
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link id="pwa-manifest-link" rel="manifest" href="" />
+<meta name="theme-color" content="#0f172a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<script>
+// Dynamisches Web-App-Manifest für PWA-Installation auf Mobilgeräten
+(function() {
+  try {
+    const manifestData = {
+      name: "Leistungsnachweis – Schreinerei Edwin Felten",
+      short_name: "Nachweis",
+      description: "Digitaler Leistungsnachweis & Stundenzettel (Offline- & Cloud-fähig)",
+      start_url: "./",
+      display: "standalone",
+      background_color: "#f8fafc",
+      theme_color: "#0f172a",
+      icons: [
+        {
+          src: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0f172a"/><path d="M44 128h104v14H44zm14-36l42-36 34 28-14 14-20-16-28 24z" fill="#38bdf8"/></svg>'),
+          sizes: "192x192",
+          type: "image/svg+xml"
+        }
+      ]
+    };
+    const blob = new Blob([JSON.stringify(manifestData)], { type: "application/manifest+json" });
+    const link = document.getElementById("pwa-manifest-link");
+    if (link) link.href = URL.createObjectURL(blob);
+  } catch (e) {}
+})();
+</script>
+ 
 <title>Leistungsnachweis 13-12-26 Cloud</title> 
 <!-- Tailwind CSS --> 
 <script src="https://cdn.tailwindcss.com"></script> 
@@ -298,6 +329,20 @@ background-color: #f1f5f9 !important;
 print-color-adjust: exact !important; 
 } 
 } 
+
+/* Mobile Tastatur & Scroll-Komfort in Modals/Drawers */
+@media (max-width: 768px) {
+  #masterdata-drawer .overflow-y-auto,
+  #history-drawer .overflow-y-auto,
+  #output-hub-modal .overflow-y-auto {
+    scroll-padding-bottom: 14rem;
+    padding-bottom: 12rem !important;
+  }
+  input, textarea, select {
+    scroll-margin-bottom: 11rem;
+  }
+}
+
 </style> 
 </head> 
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-24 lg:pb-8"> 
@@ -4652,6 +4697,7 @@ const ctx = canvas.getContext('2d');
 let isDrawing = false; 
 let lastX = 0; 
 let lastY = 0; 
+let hasDrawnStrokes = false;
 
 let lastRenderedWidth = 0; 
 
@@ -4677,12 +4723,17 @@ return;
 } 
 lastRenderedWidth = currentWidth; 
 
-// Aktuellen Canvas-Inhalt vor dem Löschen durch Größenänderung retten
+// Aktuellen Canvas-Inhalt vor dem Löschen durch Größenänderung/Drehung zuverlässig retten
 let existingBackup = '';
 if (preserveDataUrl === null) {
- existingBackup = currentReport?.signatures?.[role] || '';
+ if (hasDrawnStrokes && canvas.width > 0 && canvas.height > 0) {
+  try { existingBackup = canvas.toDataURL('image/png'); } catch (e) {}
+ }
+ if (!existingBackup) {
+  existingBackup = currentReport?.signatures?.[role] || '';
+ }
  if (!existingBackup && canvas.width > 0 && canvas.height > 0) {
- try { existingBackup = canvas.toDataURL('image/png'); } catch (e) {}
+  try { existingBackup = canvas.toDataURL('image/png'); } catch (e) {}
  }
 }
 
@@ -4727,6 +4778,7 @@ if (e.button !== 0 && e.pointerType === 'mouse') return;
 e.preventDefault(); 
 canvas.setPointerCapture(e.pointerId); 
 isDrawing = true; 
+hasDrawnStrokes = true;
 const { x, y } = getCoords(e); 
 lastX = x; 
 lastY = y; 
@@ -4767,12 +4819,14 @@ clear: () => {
 const rect = canvas.getBoundingClientRect(); 
 ctx.clearRect(0, 0, rect.width || canvas.width, rect.height || canvas.height); 
 if (!currentReport.signatures) currentReport.signatures = { contractor: '', customer: '' }; 
+hasDrawnStrokes = false;
 currentReport.signatures[role] = ''; 
 syncPrintSigImage('');
 if (placeholder) placeholder.classList.remove('hidden'); 
 saveDraft(); 
 }, 
 renderFromReport: () => { 
+hasDrawnStrokes = Boolean(currentReport?.signatures?.[role]);
 resizeCanvas(currentReport?.signatures?.[role] || '', true); 
 }, 
 handleViewportResize: () => { 
@@ -5910,7 +5964,7 @@ try {
 showToast(modeLabels[timeMode] || modeLabels.full, 'info'); 
 const result = await createWordBufferAndFilename(timeMode); 
 if (!result) { 
-showToast('Word-Modul wird noch geladen oder ist offline nicht verfügbar.', 'error'); 
+showToast('Word-Modul (.docx) ist ohne Internetverbindung nicht im Cache. Bitte Seite einmalig online öffnen oder „Drucken / PDF“ nutzen.', 'error'); 
 return; 
 } 
 const url = URL.createObjectURL(result.blob); 
@@ -6295,7 +6349,7 @@ try {
 showToast('Excel-Arbeitsmappe (.xlsx) wird erstellt...', 'info'); 
 const result = await createExcelBufferAndFilename(); 
 if (!result) { 
-showToast('Excel-Modul wird noch geladen oder ist offline nicht verfügbar.', 'error'); 
+showToast('Excel-Modul (.xlsx) ist ohne Internetverbindung nicht im Cache. Bitte Seite einmalig online öffnen oder CSV-Export nutzen.', 'error'); 
 return; 
 } 
 const blob = new Blob([result.buffer], { 
@@ -7879,10 +7933,15 @@ if (typeof closeMobileMoreDropdown === 'function') closeMobileMoreDropdown();
 } 
 }); 
 
-window.addEventListener('resize', () => { 
+const handleSigViewportChange = () => {
 autoResizeAllFields(); 
 if (signaturePads.contractor) signaturePads.contractor.handleViewportResize(); 
 if (signaturePads.customer) signaturePads.customer.handleViewportResize(); 
+};
+window.addEventListener('resize', handleSigViewportChange);
+window.addEventListener('orientationchange', () => {
+setTimeout(handleSigViewportChange, 120);
+setTimeout(handleSigViewportChange, 350);
 }); 
 } 
 
@@ -8686,5 +8745,72 @@ console.warn("Firebase konnte nicht initialisiert werden (Offline-Modus aktiv):"
 setSyncStatus("offline", "Offline (nur lokal)"); 
 } 
 </script> 
+
+<script>
+// 1. Offline-Cache Service Worker (für CDN-Bibliotheken wie docx.js, ExcelJS, Tailwind, Lucide & Fonts)
+(function registerOfflineServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+
+  const swCode = `
+    const CACHE_NAME = 'leistungsnachweis-cdn-v1';
+    const CDN_HOSTS = ['cdn.tailwindcss.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+
+    self.addEventListener('install', (event) => {
+      self.skipWaiting();
+    });
+
+    self.addEventListener('activate', (event) => {
+      event.waitUntil(self.clients.claim());
+    });
+
+    self.addEventListener('fetch', (event) => {
+      const req = event.request;
+      if (req.method !== 'GET') return;
+      const url = new URL(req.url);
+      const isSameOrigin = url.origin === self.location.origin;
+      const isCdnAsset = CDN_HOSTS.some((h) => url.hostname.includes(h));
+
+      if (!isSameOrigin && !isCdnAsset) return;
+
+      event.respondWith(
+        caches.open(CACHE_NAME).then(async (cache) => {
+          const cached = await cache.match(req);
+          const networkFetch = fetch(req).then((res) => {
+            if (res && (res.status === 200 || res.type === 'opaque')) {
+              cache.put(req, res.clone()).catch(() => {});
+            }
+            return res;
+          }).catch(() => cached);
+
+          return cached || networkFetch;
+        })
+      );
+    });
+  `;
+
+  try {
+    const blob = new Blob([swCode], { type: 'application/javascript' });
+    const swUrl = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(swUrl).catch(() => {});
+  } catch (e) {}
+})();
+
+// 2. Mobile Tastatur: fokussiertes Eingabefeld in Modals/Drawers automatisch sichtbar halten
+document.addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (!el || !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+  if (window.innerWidth > 768) return;
+  const inDrawerOrModal = el.closest('#masterdata-drawer, #history-drawer, #output-hub-modal');
+  if (inDrawerOrModal) {
+    setTimeout(() => {
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) {}
+    }, 320);
+  }
+});
+</script>
+
 </body> 
 </html>
