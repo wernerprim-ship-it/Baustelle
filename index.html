@@ -1,80 +1,76 @@
 <!DOCTYPE html> 
 <html lang="de"> 
 
-<head> 
-<meta charset="UTF-8" /> 
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<link id="pwa-manifest-link" rel="manifest" href="" />
-<meta name="theme-color" content="#0f172a" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<script>
-// Dynamisches Web-App-Manifest für PWA-Installation auf Mobilgeräten
-(function() {
-  try {
-    const manifestData = {
-      name: "Leistungsnachweis – Schreinerei Edwin Felten",
-      short_name: "Nachweis",
-      description: "Digitaler Leistungsnachweis & Stundenzettel (Offline- & Cloud-fähig)",
-      start_url: "./",
-      display: "standalone",
-      background_color: "#f8fafc",
-      theme_color: "#0f172a",
-      icons: [
-        {
-          src: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0f172a"/><path d="M44 128h104v14H44zm14-36l42-36 34 28-14 14-20-16-28 24z" fill="#38bdf8"/></svg>'),
-          sizes: "192x192",
-          type: "image/svg+xml"
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <script>
+    (function () {
+      const manifestData = {
+        name: "Leistungsnachweis – Schreinerei Edwin Felten",
+        short_name: "Nachweis",
+        description: "Digitaler Leistungsnachweis & Stundenzettel (Offline- & Cloud-fähig)",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#f8fafc",
+        theme_color: "#0f172a",
+        icons: [
+          {
+            src: "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0f172a"/><path d="M44 128h104v14H44zm14-36l42-36 34 28-14 14-20-16-28 24z" fill="#38bdf8"/></svg>'),
+            sizes: "192x192",
+            type: "image/svg+xml"
+          }
+        ]
+      };
+      const link = document.getElementById("pwa-manifest-link");
+      if (link) {
+        link.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifestData));
+      }
+    })();
+  </script>
+
+  <title>Leistungsnachweis 13-12-26 Cloud</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Nicht-blockierendes Laden der Zusatzbibliotheken -->
+  <script defer src="https://unpkg.com/lucide@latest"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+
+  <script>
+    window.tailwind = window.tailwind || {};
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+            }
+          }
         }
-      ]
+      }
     };
-    const blob = new Blob([JSON.stringify(manifestData)], { type: "application/manifest+json" });
-    const link = document.getElementById("pwa-manifest-link");
-    if (link) link.href = URL.createObjectURL(blob);
-  } catch (e) {}
-})();
-</script>
- 
-<title>Leistungsnachweis 13-12-26 Cloud</title> 
-<!-- Tailwind CSS --> 
-<script src="https://cdn.tailwindcss.com"></script> 
-<!-- Google Font: Inter --> 
-<link rel="preconnect" href="https://fonts.googleapis.com" /> 
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /> 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" /> 
-<!-- Lucide Icons --> 
-<script src="https://unpkg.com/lucide@latest"></script> 
-<!-- ExcelJS für echten Excel (.xlsx) Export inkl. eingebetteter Bilder --> 
-<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script> 
-<!-- docx.js für echten Word (.docx) Export inkl. Tabellen, Unterschriften & Fotos --> 
-<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script> 
+  </script>
 
-<script> 
-window.tailwind = window.tailwind || {};
-tailwind.config = { 
-theme: { 
-extend: { 
-fontFamily: { 
-sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'], 
-}, 
-colors: { 
-brand: { 
-50: '#eff6ff', 
-100: '#dbeafe', 
-200: '#bfdbfe', 
-500: '#2563eb', 
-600: '#1d4ed8', 
-700: '#1e40af', 
-} 
-} 
-} 
-} 
-}; 
-</script> 
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
 
-<link rel="stylesheet" href="css/styles.css" />
-</style> 
-</head> 
+
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-24 lg:pb-8"> 
 
 <!-- Autocomplete-Datenlisten --> 
