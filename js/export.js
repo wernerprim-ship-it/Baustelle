@@ -1,347 +1,171 @@
-'use strict';
+/* ==========================================================================
+   DATEI: js/export.js
+   Word- (.docx), Excel- (.xlsx), CSV-Export & zentrales Ausgabe-/Teilen-Center
+   ========================================================================== */
 
-// =========================================================================
-// AUSGABE-CENTER: WORD (.DOCX), EXCEL (.XLSX), CSV & TEILEN
-// =========================================================================
+let hubTimeMode = 'full';
 
-// Hilfsfunktion: Lädt fehlende Cloud-Fotos vor einem Export automatisch nach
-async function ensureReportPhotosLoadedForExport() {
-  const localPhotos = Array.isArray(currentReport.fotos) ? currentReport.fotos : [];
-  const cloudCount = Number(currentReport.cloudPhotoCount || 0);
-  if (localPhotos.length === 0 && cloudCount > 0 && window.StundenzettelCloud?.fetchReportPhotos && currentReport.id) {
-    try {
-      const fetched = await window.StundenzettelCloud.fetchReportPhotos(currentReport.id);
-      if (Array.isArray(fetched) && fetched.length > 0) {
-        currentReport.fotos = fetched;
-        if (typeof renderPhotoGrid === 'function') renderPhotoGrid();
-      }
-    } catch (e) {
-      console.warn('Cloud-Fotos konnten für Export nicht nachgeladen werden:', e);
+function getReportFileBaseName(report) {
+  const safeId = (report.id || 'Nachweis').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const safeKunde = (report.kunde || 'Kunde')
+    .trim()
+    .replace(/\s+/g, '_')
+    .replace(/[^a-zA-Z0-9äöüÄÖÜß_-]/g, '')
+    .slice(0, 28);
+  const datePart = report.datum || getTodayISO();
+  return `Leistungsnachweis_${safeId}_${safeKunde || 'Beleg'}_${datePart}`;
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 1500);
+}
+
+function dataUrlToUint8Array(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.includes(',')) return null;
+  try {
+    const base64 = dataUrl.split(',')[1];
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
     }
+    return bytes;
+  } catch (e) {
+    console.warn('Base64-Konvertierung fehlgeschlagen:', e);
+    return null;
   }
-  return Array.isArray(currentReport.fotos) ? currentReport.fotos : [];
 }
 
-// Hilfsfunktion: Berechnet benötigte Zeilenanzahl bei Textumbruch in Excel
-function calcExcelWrappedLines(txt, colWidth) {
-  const usable = Math.max(8, colWidth - 3);
-  return String(txt || '').split(/\r?\n/).reduce((sum, seg) => {
-    return sum + Math.max(1, Math.ceil(seg.length / usable));
-  }, 0);
+function getImageFormatFromDataUrl(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string') return 'png';
+  if (dataUrl.startsWith('data:image/jpeg') || dataUrl.startsWith('data:image/jpg')) return 'jpg';
+  if (dataUrl.startsWith('data:image/webp')) return 'png';
+  return 'png';
 }
 
-// =========================================================================
-// ECHTER WORD-EXPORT (.DOCX) INKL. BRIEFKOPF, TABELLE, UNTERSCHRIFTEN & FOTOS
-// =========================================================================
-async function renderSvgStringToPngDataUrl(svgString, sizePx = 128) {
+function getImageDimensions(dataUrl) {
   return new Promise((resolve) => {
-    try {
-      const svgWithSize = svgString.replace('<svg ', `<svg width="${sizePx}" height="${sizePx}" `);
-      const blob = new Blob([svgWithSize], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = sizePx;
-        canvas.height = sizePx;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, sizePx, sizePx);
-        URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL('image/png'));
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve('');
-      };
-      img.src = url;
-    } catch (e) {
-      resolve('');
-    }
+    if (!dataUrl) return resolve({ width: 400, height: 300 });
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth || 400, height: img.naturalHeight || 300 });
+    img.onerror = () => resolve({ width: 400, height: 300 });
+    img.src = dataUrl;
   });
 }
 
-async function createWordBufferAndFilename(timeMode = uiPrefs.wordTimeMode || 'full') {
-  if (typeof window.docx === 'undefined') return null;
+function getEffectiveExportOptions(overrideOptions = {}) {
+  const showPrices = typeof overrideOptions.showPrices === 'boolean'
+    ? overrideOptions.showPrices
+    : (typeof getShowPrices === 'function' ? getShowPrices() : false);
+  const timeMode = overrideOptions.timeMode || hubTimeMode || 'full';
+  return { showPrices, timeMode };
+}
 
-  const photos = await ensureReportPhotosLoadedForExport();
+/* ==========================================================================
+   1. WORD-EXPORT (.docx)
+   ========================================================================== */
+async function exportToWord(reportData = null, overrideOptions = {}) {
+  if (typeof window.docx === 'undefined') {
+    showToast('Word-Bibliothek (docx) wird noch geladen – bitte kurz warten.', 'warning');
+    return;
+  }
+
+  const report = reportData ? normalizeReport(reportData) : getCurrentReportData();
+  const { showPrices, timeMode } = getEffectiveExportOptions(overrideOptions);
+  const comp = loadCompanyProfile();
+  const calc = calculateReportFinancials(report);
+  const round15 = typeof getRound15Enabled === 'function' ? getRound15Enabled() : false;
 
   const {
-    Document,
-    Packer,
-    Paragraph,
-    TextRun,
-    Table,
-    TableRow,
-    TableCell,
-    WidthType,
-    AlignmentType,
-    BorderStyle,
-    ShadingType,
-    ImageRun,
-    VerticalAlign,
-    PageBreak,
-    Footer,
-    PageNumber,
-    NumberFormat
+    Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+    WidthType, BorderStyle, AlignmentType, ImageRun, ShadingType, VerticalAlign
   } = window.docx;
 
-  const germanDate = formatDateGerman(currentReport.datum);
-  const comp = masterData.company || DEFAULT_COMPANY_DATA;
-  const sigs = currentReport.signatures || {};
+  const thinBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
+  const darkBorder = { style: BorderStyle.SINGLE, size: 8, color: '0F172A' };
+  const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  const cellBorders = { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder };
+  const noBorders = { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder };
 
-  // Moderne Farbpalette (Slate & Deep Royal Blue + Warm Amber Akzent)
-  const PALETTE = {
-    primary: '1E3A8A',
-    primaryMid: '1D4ED8',
-    primarySoft: 'EFF6FF',
-    primaryTint: 'DBEAFE',
-    dark: '0F172A',
-    text: '1E293B',
-    muted: '64748B',
-    subtle: '94A3B8',
-    border: 'CBD5E1',
-    borderLight: 'E2E8F0',
-    surface: 'F8FAFC',
-    emeraldDark: '065F46',
-    emeraldSoft: 'ECFDF5',
-    emeraldMid: '059669',
-    amber: 'B45309'
-  };
+  // Logo-Bild aufbereiten
+  let logoBytes = null;
+  let logoDims = { width: 80, height: 52 };
+  if (comp.customLogoDataUrl && !comp.customLogoDataUrl.startsWith('data:image/svg')) {
+    logoBytes = dataUrlToUint8Array(comp.customLogoDataUrl);
+    const rawDims = await getImageDimensions(comp.customLogoDataUrl);
+    const ratio = rawDims.width / Math.max(1, rawDims.height);
+    logoDims = { width: Math.min(110, Math.round(52 * ratio)), height: 52 };
+  }
 
-  const noBorderSide = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
-  const noBorders = {
-    top: noBorderSide,
-    bottom: noBorderSide,
-    left: noBorderSide,
-    right: noBorderSide,
-    insideHorizontal: noBorderSide,
-    insideVertical: noBorderSide
-  };
-
-  const lightGridBorder = { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight };
-  const modernTableBorders = {
-    top: { style: BorderStyle.SINGLE, size: 6, color: PALETTE.primary },
-    bottom: { style: BorderStyle.SINGLE, size: 8, color: PALETTE.primary },
-    left: noBorderSide,
-    right: noBorderSide,
-    insideHorizontal: lightGridBorder,
-    insideVertical: { style: BorderStyle.SINGLE, size: 3, color: 'F1F5F9' }
-  };
-
-  const cardBorders = {
-    top: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight },
-    bottom: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight },
-    left: { style: BorderStyle.SINGLE, size: 18, color: PALETTE.primaryMid },
-    right: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight },
-    insideHorizontal: { style: BorderStyle.SINGLE, size: 3, color: 'F1F5F9' },
-    insideVertical: noBorderSide
-  };
-
-  // DIN-A4 Nutzbreite in DXA: 11906 - 680 (links) - 680 (rechts) = 10546 DXA
-  const PAGE_CONTENT_DXA = 10546;
-  const pctToDxa = (pct) => Math.round((PAGE_CONTENT_DXA * pct) / 100);
-  const isValidImageDataUrl = (url) =>
-    typeof url === 'string' &&
-    /^data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\r\n]+$/.test(url.trim()) &&
-    url.split(',')[1].length > 20;
-
-  const makeTextLines = (rawText, opts = {}) => {
-    const lines = String(rawText ?? '').split(/\r?\n/);
-    return lines.map((line, i) => new Paragraph({
-      keepLines: true,
-      keepNext: Boolean(opts.keepNext),
-      spacing: {
-        before: i === 0 ? (opts.spaceBefore || 0) : 0,
-        after: i < lines.length - 1 ? 45 : (opts.spaceAfter || 0),
-        line: opts.lineSpacing || 260
-      },
-      alignment: opts.alignment || AlignmentType.LEFT,
-      children: [
-        new TextRun({
-          text: line,
-          bold: Boolean(opts.bold),
-          italics: Boolean(opts.italics),
-          size: opts.size || 19,
-          color: opts.color || PALETTE.text,
-          font: 'Segoe UI'
-        })
-      ]
+  const headerLeftChildren = [];
+  if (logoBytes) {
+    headerLeftChildren.push(new Paragraph({
+      children: [new ImageRun({ data: logoBytes, transformation: logoDims })],
+      spacing: { after: 60 }
     }));
-  };
-
-  // 1. Moderner Briefkopf (Logo + Firmendaten links, Kontaktblock rechts, Akzentlinie)
-  let logoDataUrlToUse = comp.logoDataUrl && comp.logoDataUrl.includes(',') ? comp.logoDataUrl : '';
-  if (!logoDataUrlToUse) {
-    logoDataUrlToUse = await renderSvgStringToPngDataUrl(DEFAULT_CARPENTRY_SVG, 128);
   }
-
-  const logoCellChildren = [];
-  if (logoDataUrlToUse) {
-    try {
-      const logoDims = await getImageDimensionsFromDataUrl(logoDataUrlToUse);
-      const maxLogoH = 44;
-      const scale = maxLogoH / (logoDims.height || 100);
-      logoCellChildren.push(new Paragraph({
-        spacing: { before: 0, after: 0 },
-        children: [
-          new ImageRun({
-            data: dataUrlToUint8Array(logoDataUrlToUse),
-            transformation: {
-              width: Math.max(28, Math.round((logoDims.width || 100) * scale)),
-              height: maxLogoH
-            }
-          })
-        ]
-      }));
-    } catch (e) {}
-  }
-  if (logoCellChildren.length === 0) {
-    logoCellChildren.push(new Paragraph({ children: [] }));
-  }
-
-  const companyInfoChildren = [
+  headerLeftChildren.push(
     new Paragraph({
-      spacing: { before: 0, after: 25 },
-      children: [new TextRun({ text: comp.name || DEFAULT_COMPANY_DATA.name, bold: true, size: 25, color: PALETTE.primary, font: 'Segoe UI' })]
+      children: [new TextRun({ text: comp.name || 'Schreinerei Edwin Felten', bold: true, size: 26, color: '0F172A' })],
+      spacing: { after: 30 }
     }),
     new Paragraph({
-      spacing: { before: 0, after: comp.extra ? 20 : 0 },
-      children: [new TextRun({ text: [comp.street, comp.city].filter(Boolean).join(' • '), size: 17, color: PALETTE.muted, font: 'Segoe UI' })]
+      children: [new TextRun({ text: [comp.street, comp.city].filter(Boolean).join(' • '), size: 18, color: '334155' })],
+      spacing: { after: 20 }
     })
-  ];
+  );
   if (comp.extra) {
-    companyInfoChildren.push(new Paragraph({
-      spacing: { before: 0, after: 0 },
-      children: [new TextRun({ text: comp.extra, size: 15, color: PALETTE.subtle, font: 'Segoe UI' })]
+    headerLeftChildren.push(new Paragraph({
+      children: [new TextRun({ text: comp.extra, size: 16, color: '64748B' })]
     }));
   }
 
-  const rightHeaderChildren = [];
-  if (comp.phone) {
-    rightHeaderChildren.push(new Paragraph({
-      alignment: AlignmentType.RIGHT,
-      spacing: { after: 20 },
-      children: [
-        new TextRun({ text: 'Tel. ', size: 16, bold: true, color: PALETTE.subtle, font: 'Segoe UI' }),
-        new TextRun({ text: comp.phone, size: 17, color: PALETTE.text, font: 'Segoe UI' })
-      ]
-    }));
-  }
-  if (comp.mobile) {
-    rightHeaderChildren.push(new Paragraph({
-      alignment: AlignmentType.RIGHT,
-      spacing: { after: 20 },
-      children: [
-        new TextRun({ text: 'Mobil ', size: 16, bold: true, color: PALETTE.subtle, font: 'Segoe UI' }),
-        new TextRun({ text: comp.mobile, size: 17, color: PALETTE.text, font: 'Segoe UI' })
-      ]
-    }));
-  }
-  if (comp.email) {
-    rightHeaderChildren.push(new Paragraph({
-      alignment: AlignmentType.RIGHT,
-      spacing: { after: 0 },
-      children: [
-        new TextRun({ text: comp.email, size: 17, color: PALETTE.primaryMid, font: 'Segoe UI' })
-      ]
-    }));
-  }
-  if (rightHeaderChildren.length === 0) {
-    rightHeaderChildren.push(new Paragraph({ children: [] }));
-  }
+  const headerRightChildren = [];
+  if (comp.phone) headerRightChildren.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `Tel.: ${comp.phone}`, size: 18, color: '334155' })] }));
+  if (comp.mobile) headerRightChildren.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `Mobil: ${comp.mobile}`, size: 18, color: '334155' })] }));
+  if (comp.email) headerRightChildren.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `E-Mail: ${comp.email}`, size: 18, color: '334155' })] }));
 
-  const lhCols = [pctToDxa(11), pctToDxa(51), PAGE_CONTENT_DXA - pctToDxa(11) - pctToDxa(51)];
-  const letterheadTable = new Table({
-    width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA },
-    columnWidths: lhCols,
-    borders: {
-      top: noBorderSide,
-      left: noBorderSide,
-      right: noBorderSide,
-      insideHorizontal: noBorderSide,
-      insideVertical: noBorderSide,
-      bottom: { style: BorderStyle.SINGLE, size: 14, color: PALETTE.primary }
-    },
+  const letterHeadTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
-        cantSplit: true,
         children: [
-          new TableCell({
-            width: { size: lhCols[0], type: WidthType.DXA },
-            verticalAlign: VerticalAlign.CENTER,
-            margins: { bottom: 130, right: 60 },
-            children: logoCellChildren
-          }),
-          new TableCell({
-            width: { size: lhCols[1], type: WidthType.DXA },
-            verticalAlign: VerticalAlign.CENTER,
-            margins: { bottom: 130, left: 40, right: 80 },
-            children: companyInfoChildren
-          }),
-          new TableCell({
-            width: { size: lhCols[2], type: WidthType.DXA },
-            verticalAlign: VerticalAlign.CENTER,
-            margins: { bottom: 130 },
-            children: rightHeaderChildren
-          })
+          new TableCell({ width: { size: 65, type: WidthType.PERCENTAGE }, borders: { top: noBorder, left: noBorder, right: noBorder, bottom: darkBorder }, children: headerLeftChildren }),
+          new TableCell({ width: { size: 35, type: WidthType.PERCENTAGE }, borders: { top: noBorder, left: noBorder, right: noBorder, bottom: darkBorder }, children: headerRightChildren.length ? headerRightChildren : [new Paragraph('')] })
         ]
       })
     ]
   });
 
-  // 2. Dokumenttitel-Banner mit Beleg-Badge rechts
-  const titleCols = [pctToDxa(65), PAGE_CONTENT_DXA - pctToDxa(65)];
+  // Titel & Belegdaten
   const titleTable = new Table({
-    width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA },
-    columnWidths: titleCols,
-    borders: noBorders,
+    width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
-        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: titleCols[0], type: WidthType.DXA },
-            verticalAlign: VerticalAlign.CENTER,
-            margins: { top: 180, bottom: 130 },
+            width: { size: 65, type: WidthType.PERCENTAGE },
+            borders: noBorders,
             children: [
-              new Paragraph({
-                spacing: { after: 30 },
-                children: [new TextRun({ text: 'LEISTUNGSNACHWEIS', bold: true, size: 32, color: PALETTE.dark, font: 'Segoe UI' })]
-              }),
-              new Paragraph({
-                spacing: { after: 0 },
-                children: [new TextRun({ text: 'Nachweis über ausgeführte Handwerksleistungen, Arbeitszeiten & Material', size: 17, color: PALETTE.muted, font: 'Segoe UI' })]
-              })
+              new Paragraph({ children: [new TextRun({ text: 'LEISTUNGSNACHWEIS', bold: true, size: 28, color: '0F172A' })], spacing: { before: 140, after: 30 } }),
+              new Paragraph({ children: [new TextRun({ text: 'Nachweis über ausgeführte Handwerksleistungen, Arbeitszeiten und Materialverbrauch', size: 17, color: '475569' })] })
             ]
           }),
           new TableCell({
-            width: { size: titleCols[1], type: WidthType.DXA },
-            verticalAlign: VerticalAlign.CENTER,
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft },
-            borders: {
-              top: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.primaryTint },
-              bottom: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.primaryTint },
-              left: { style: BorderStyle.SINGLE, size: 14, color: PALETTE.primaryMid },
-              right: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.primaryTint }
-            },
-            margins: { top: 100, bottom: 100, left: 130, right: 130 },
+            width: { size: 35, type: WidthType.PERCENTAGE },
+            borders: noBorders,
             children: [
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                spacing: { after: 25 },
-                children: [
-                  new TextRun({ text: 'BELEG-NR. ', bold: true, size: 15, color: PALETTE.muted, font: 'Segoe UI' }),
-                  new TextRun({ text: currentReport.id || '-', bold: true, size: 20, color: PALETTE.primary, font: 'Segoe UI' })
-                ]
-              }),
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                spacing: { after: 0 },
-                children: [
-                  new TextRun({ text: 'DATUM ', bold: true, size: 15, color: PALETTE.muted, font: 'Segoe UI' }),
-                  new TextRun({ text: germanDate, bold: true, size: 19, color: PALETTE.dark, font: 'Segoe UI' })
-                ]
-              })
+              new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 140, after: 30 }, children: [new TextRun({ text: `Datum: ${formatGermanDate(report.datum)}`, bold: true, size: 20, color: '0F172A' })] }),
+              new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `Beleg-Nr.: ${report.id || '-'}`, bold: true, size: 18, color: '334155' })] })
             ]
           })
         ]
@@ -349,59 +173,40 @@ async function createWordBufferAndFilename(timeMode = uiPrefs.wordTimeMode || 'f
     ]
   });
 
-  // 3. Auftragsinformationen-Karte (2-spaltig für Kunde & Projekt, volle Breite für Einsatzort)
-  const metaCols = [pctToDxa(50), PAGE_CONTENT_DXA - pctToDxa(50)];
-  const metaTable = new Table({
-    width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA },
-    columnWidths: metaCols,
-    borders: cardBorders,
+  // Auftragsblock
+  const orderTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
-        cantSplit: true,
         children: [
           new TableCell({
-            width: { size: metaCols[0], type: WidthType.DXA },
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.surface },
-            margins: { top: 85, bottom: 85, left: 130, right: 110 },
+            width: { size: 55, type: WidthType.PERCENTAGE },
+            borders: cellBorders,
+            shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
             children: [
-              new Paragraph({
-                spacing: { after: 25 },
-                children: [new TextRun({ text: 'KUNDE / AUFTRAGGEBER', bold: true, size: 14, color: PALETTE.muted, font: 'Segoe UI' })]
-              }),
-              ...makeTextLines((currentReport.kunde || '').trim() || '-', { bold: true, size: 20, color: PALETTE.dark })
+              new Paragraph({ children: [new TextRun({ text: 'KUNDE / AUFTRAGGEBER', bold: true, size: 15, color: '64748B' })] }),
+              new Paragraph({ children: [new TextRun({ text: report.kunde || '-', bold: true, size: 20, color: '0F172A' })], spacing: { before: 30 } })
             ]
           }),
           new TableCell({
-            width: { size: metaCols[1], type: WidthType.DXA },
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.surface },
-            borders: {
-              left: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight }
-            },
-            margins: { top: 85, bottom: 85, left: 130, right: 130 },
+            width: { size: 45, type: WidthType.PERCENTAGE },
+            borders: cellBorders,
+            shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
             children: [
-              new Paragraph({
-                spacing: { after: 25 },
-                children: [new TextRun({ text: 'PROJEKT / BAUVORHABEN', bold: true, size: 14, color: PALETTE.muted, font: 'Segoe UI' })]
-              }),
-              ...makeTextLines((currentReport.projekt || '').trim() || '-', { bold: true, size: 19, color: PALETTE.text })
+              new Paragraph({ children: [new TextRun({ text: 'PROJEKT / BAUVORHABEN', bold: true, size: 15, color: '64748B' })] }),
+              new Paragraph({ children: [new TextRun({ text: report.projekt || '-', size: 19, color: '0F172A' })], spacing: { before: 30 } })
             ]
           })
         ]
       }),
       new TableRow({
-        cantSplit: true,
         children: [
           new TableCell({
             columnSpan: 2,
-            width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA },
-            shading: { type: ShadingType.CLEAR, fill: 'FFFFFF' },
-            margins: { top: 80, bottom: 85, left: 130, right: 130 },
+            borders: cellBorders,
             children: [
-              new Paragraph({
-                spacing: { after: 25 },
-                children: [new TextRun({ text: 'EINSATZORT / ADRESSE', bold: true, size: 14, color: PALETTE.muted, font: 'Segoe UI' })]
-              }),
-              ...makeTextLines((currentReport.adresse || '').trim() || '-', { size: 18, color: PALETTE.text })
+              new Paragraph({ children: [new TextRun({ text: 'EINSATZORT / ADRESSE', bold: true, size: 15, color: '64748B' })] }),
+              new Paragraph({ children: [new TextRun({ text: report.adresse || '-', size: 18, color: '1E293B' })], spacing: { before: 20 } })
             ]
           })
         ]
@@ -409,497 +214,752 @@ async function createWordBufferAndFilename(timeMode = uiPrefs.wordTimeMode || 'f
     ]
   });
 
-  // 4. Leistungspositionen-Tabelle (3 Modi: 'full', 'duration_only', 'none')
-  const isFullMode = timeMode === 'full';
-  const isDurationOnly = timeMode === 'duration_only';
-  const isNoTimeMode = timeMode === 'none';
-
-  const colWidthsPct = isFullMode
-    ? [5, 8, 8, 8, 9, 14, 28, 20]
-    : isDurationOnly
-    ? [6, 11, 16, 39, 28]
-    : [7, 17, 45, 31];
-  const colWidths = colWidthsPct.map((p) => pctToDxa(p));
-  colWidths[colWidths.length - 1] += PAGE_CONTENT_DXA - colWidths.reduce((a, b) => a + b, 0);
-
-  const posHeaderLabels = isFullMode
-    ? ['Pos.', 'Start', 'Ende', 'Pause', 'Dauer', 'Qualifikation', 'Tätigkeit', 'Material']
-    : isDurationOnly
-    ? ['Pos.', 'Dauer', 'Qualifikation', 'Tätigkeit', 'Material']
-    : ['Pos.', 'Qualifikation', 'Tätigkeit', 'Material'];
-
-  const posColIdx = 0;
-  const durColIdx = isFullMode ? 4 : isDurationOnly ? 1 : -1;
-
-  const posRows = [
-    new TableRow({
-      tableHeader: true,
-      children: posHeaderLabels.map((label, cIdx) => new TableCell({
-        width: { size: colWidths[cIdx], type: WidthType.DXA },
-        shading: { type: ShadingType.CLEAR, fill: PALETTE.primary },
-        verticalAlign: VerticalAlign.CENTER,
-        margins: { top: 95, bottom: 95, left: 70, right: 70 },
-        children: [
-          new Paragraph({
-            alignment: cIdx === posColIdx || cIdx === durColIdx ? AlignmentType.CENTER : AlignmentType.LEFT,
-            spacing: { before: 0, after: 0 },
-            children: [new TextRun({ text: label.toUpperCase(), bold: true, size: 15, color: 'FFFFFF', font: 'Segoe UI' })]
-          })
-        ]
-      }))
-    })
-  ];
-
-  (currentReport.positionen || []).forEach((pos, idx) => {
-    const isPauschalePos = pos.qualifikation === 'pauschale';
-    const net = isPauschalePos ? null : calculateNetMinutes(pos);
-
-    const hhmm = isPauschalePos
-      ? 'Pauschal'
-      : (net !== null
-        ? `${String(Math.floor(net / 60)).padStart(2, '0')}:${String(net % 60).padStart(2, '0')}`
-        : '-');
-    const qualMeta = getQualificationMeta(pos.qualifikation);
-    const qualText = uiPrefs.showPrices
-      ? `${qualMeta.label}\n(${formatEuro(getQualificationRate(pos.qualifikation, currentReport))}${isPauschalePos ? ' pauschal' : '/Std.'})`
-      : qualMeta.label;
-    const rowFill = idx % 2 === 1 ? PALETTE.surface : 'FFFFFF';
-
-    const taetigkeitBase = (pos.taetigkeit || '').trim() || '-';
-    const sonstigesNote = (pos.sonstiges || '').trim();
-    const taetigkeitFull = sonstigesNote ? `${taetigkeitBase}\nHinweis: ${sonstigesNote}` : taetigkeitBase;
-
-    const pauseWordVal = isPauschalePos ? '-' : ((parseInt(pos.pause, 10) || 0) > 0 ? `${parseInt(pos.pause, 10)} Min.` : '-');
-    const rowValues = isFullMode
-      ? [
-          String(idx + 1),
-          pos.startzeit || '-',
-          pos.endezeit || '-',
-          pauseWordVal,
-          hhmm,
-          qualText,
-          taetigkeitFull,
-          (pos.material || '').trim() || '-'
-        ]
-      : isDurationOnly
-      ? [
-          String(idx + 1),
-          hhmm,
-          qualText,
-          taetigkeitFull,
-          (pos.material || '').trim() || '-'
-        ]
-      : [
-          String(idx + 1),
-          qualText,
-          taetigkeitFull,
-          (pos.material || '').trim() || '-'
-        ];
-
-    posRows.push(new TableRow({
-      cantSplit: true,
-      children: rowValues.map((val, cIdx) => {
-        const isCenter = cIdx === posColIdx || cIdx === durColIdx || (isFullMode && cIdx >= 1 && cIdx <= 3);
-        const isAccentCell = cIdx === durColIdx;
-        return new TableCell({
-          width: { size: colWidths[cIdx], type: WidthType.DXA },
-          shading: { type: ShadingType.CLEAR, fill: isAccentCell ? PALETTE.primarySoft : rowFill },
-          verticalAlign: VerticalAlign.TOP,
-          margins: { top: 80, bottom: 80, left: 70, right: 70 },
-          children: makeTextLines(val, {
-            size: 17,
-            bold: cIdx === posColIdx || cIdx === durColIdx,
-            color: cIdx === durColIdx ? PALETTE.primary : (cIdx === posColIdx ? PALETTE.muted : PALETTE.text),
-            alignment: isCenter ? AlignmentType.CENTER : AlignmentType.LEFT
-          })
-        });
-      })
-    }));
+  // Positionstabelle aufbauen
+  const makeHeaderCell = (label, align = AlignmentType.LEFT) => new TableCell({
+    borders: cellBorders,
+    shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' },
+    verticalAlign: VerticalAlign.CENTER,
+    children: [new Paragraph({ alignment: align, children: [new TextRun({ text: label, bold: true, size: 16, color: '1E293B' })] })]
   });
 
-  const billTotalsForWord = getReportBillingTotals(currentReport);
-  const roundedMins = billTotalsForWord.totalNetMinutes;
-  const totalHHMM = `${String(Math.floor(roundedMins / 60)).padStart(2, '0')}:${String(roundedMins % 60).padStart(2, '0')} Std.`;
-  const activeQualSums = Object.values(billTotalsForWord.byQualification).filter((q) => (q.isFlat ? q.count > 0 : q.minutes > 0));
-
-  if (!isNoTimeMode) {
-    const leftSpan = isFullMode ? 4 : 1;
-    const rightSpan = colWidths.length - leftSpan - 1;
-
-    activeQualSums.forEach((qEntry) => {
-      const qHHMM = qEntry.isFlat
-        ? `${qEntry.count}×`
-        : `${String(Math.floor(qEntry.minutes / 60)).padStart(2, '0')}:${String(qEntry.minutes % 60).padStart(2, '0')} Std.`;
-      const qDecStr = `${qEntry.decHours.toFixed(2).replace('.', ',')} h`;
-      const qDetailText = qEntry.isFlat
-        ? (uiPrefs.showPrices ? `${qEntry.count} × ${formatEuro(qEntry.rate)} = ${formatEuro(qEntry.laborNet)}` : 'Pauschalposition')
-        : (uiPrefs.showPrices ? `${qDecStr} × ${formatEuro(qEntry.rate)}/Std. = ${formatEuro(qEntry.laborNet)}` : `${qDecStr} (Dezimalstunden)`);
-      posRows.push(new TableRow({
-        cantSplit: true,
-        children: [
-          new TableCell({
-            columnSpan: leftSpan,
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.surface },
-            margins: { top: 70, bottom: 70, left: 80, right: 80 },
-            children: makeTextLines(
-              `Summe ${qEntry.label}:`,
-              { bold: true, size: 16, color: PALETTE.muted, alignment: AlignmentType.RIGHT }
-            )
-          }),
-          new TableCell({
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.surface },
-            margins: { top: 70, bottom: 70, left: 70, right: 70 },
-            children: makeTextLines(qHHMM, { bold: true, size: 17, color: PALETTE.dark, alignment: AlignmentType.CENTER })
-          }),
-          new TableCell({
-            columnSpan: rightSpan,
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.surface },
-            margins: { top: 70, bottom: 70, left: 80, right: 80 },
-            children: makeTextLines(qDetailText, { size: 16, color: PALETTE.muted })
-          })
-        ]
-      }));
-    });
-
-    posRows.push(new TableRow({
-      cantSplit: true,
-      children: [
-        new TableCell({
-          columnSpan: leftSpan,
-          shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft },
-          margins: { top: 90, bottom: 90, left: 80, right: 80 },
-          children: makeTextLines(
-            isFullMode ? `GESAMT (${(currentReport.positionen || []).length} Positionen)` : `GESAMT (${(currentReport.positionen || []).length})`,
-            { bold: true, size: 18, color: PALETTE.primary, alignment: AlignmentType.RIGHT }
-          )
-        }),
-        new TableCell({
-          shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft },
-          margins: { top: 90, bottom: 90, left: 70, right: 70 },
-          children: makeTextLines(totalHHMM, { bold: true, size: 18, color: PALETTE.primary, alignment: AlignmentType.CENTER })
-        }),
-        new TableCell({
-          columnSpan: rightSpan,
-          shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft },
-          margins: { top: 90, bottom: 90, left: 80, right: 80 },
-          children: makeTextLines(
-            `${billTotalsForWord.decHours.toFixed(2).replace('.', ',')} Dezimalstunden • ${uiPrefs.roundTo15 ? 'inkl. 15-Minuten-Rundung' : 'minutengenaue Erfassung'}`,
-            { italics: true, size: 16, color: PALETTE.muted }
-          )
-        })
-      ]
-    }));
-  } else {
-    posRows.push(new TableRow({
-      cantSplit: true,
-      children: [
-        new TableCell({
-          columnSpan: colWidths.length,
-          shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft },
-          margins: { top: 90, bottom: 90, left: 100, right: 100 },
-          children: makeTextLines(
-            `Leistungsnachweis über ${(currentReport.positionen || []).length} ${(currentReport.positionen || []).length === 1 ? 'Position' : 'Positionen'}`,
-            { bold: true, size: 18, color: PALETTE.primary }
-          )
-        })
-      ]
-    }));
+  const posHeaderCells = [makeHeaderCell('Pos.', AlignmentType.CENTER)];
+  if (timeMode === 'full') {
+    posHeaderCells.push(
+      makeHeaderCell('Start', AlignmentType.CENTER),
+      makeHeaderCell('Ende', AlignmentType.CENTER),
+      makeHeaderCell('Pause', AlignmentType.CENTER),
+      makeHeaderCell('Dauer', AlignmentType.RIGHT)
+    );
+  } else if (timeMode === 'duration_only') {
+    posHeaderCells.push(makeHeaderCell('Dauer', AlignmentType.RIGHT));
+  }
+  posHeaderCells.push(
+    makeHeaderCell('Qualifikation'),
+    makeHeaderCell('Ausgeführte Tätigkeit'),
+    makeHeaderCell('Material / Verbrauch'),
+    makeHeaderCell('Sonstiges')
+  );
+  if (showPrices) {
+    posHeaderCells.push(makeHeaderCell('Betrag netto', AlignmentType.RIGHT));
   }
 
+  const posRows = [new TableRow({ tableHeader: true, children: posHeaderCells })];
+
+  const makeTextParagraphs = (text, opts = {}) => {
+    const lines = String(text || '-').split('\n');
+    return lines.map((line, idx) => new Paragraph({
+      alignment: opts.align || AlignmentType.LEFT,
+      spacing: { after: idx < lines.length - 1 ? 20 : 0 },
+      children: [new TextRun({ text: line || ' ', size: opts.size || 17, bold: !!opts.bold, color: opts.color || '0F172A' })]
+    }));
+  };
+
+  calc.positionDetails.forEach((pos, idx) => {
+    const isPauschale = pos.qualifikation === 'pauschale';
+    const durText = isPauschale ? 'Pauschal' : formatMinutesToHHMM(pos.minutes);
+    const qualLabel = getQualificationLabel(pos.qualifikation);
+    const cells = [
+      new TableCell({ borders: cellBorders, children: makeTextParagraphs(String(idx + 1), { align: AlignmentType.CENTER, bold: true }) })
+    ];
+
+    if (timeMode === 'full') {
+      cells.push(
+        new TableCell({ borders: cellBorders, children: makeTextParagraphs(isPauschale ? '-' : (pos.start || '-'), { align: AlignmentType.CENTER }) }),
+        new TableCell({ borders: cellBorders, children: makeTextParagraphs(isPauschale ? '-' : (pos.ende || '-'), { align: AlignmentType.CENTER }) }),
+        new TableCell({ borders: cellBorders, children: makeTextParagraphs(isPauschale ? '-' : `${Number(pos.pause) || 0} m`, { align: AlignmentType.CENTER }) }),
+        new TableCell({ borders: cellBorders, children: makeTextParagraphs(durText, { align: AlignmentType.RIGHT, bold: true }) })
+      );
+    } else if (timeMode === 'duration_only') {
+      cells.push(
+        new TableCell({ borders: cellBorders, children: makeTextParagraphs(durText, { align: AlignmentType.RIGHT, bold: true }) })
+      );
+    }
+
+    cells.push(
+      new TableCell({ borders: cellBorders, children: makeTextParagraphs(qualLabel, { size: 16, color: '334155' }) }),
+      new TableCell({ borders: cellBorders, children: makeTextParagraphs(pos.taetigkeit || '-') }),
+      new TableCell({ borders: cellBorders, children: makeTextParagraphs(pos.material || '-') }),
+      new TableCell({ borders: cellBorders, children: makeTextParagraphs(pos.sonstiges || '-') })
+    );
+
+    if (showPrices) {
+      cells.push(
+        new TableCell({ borders: cellBorders, children: makeTextParagraphs(`${formatCurrency(pos.lineNet)} €`, { align: AlignmentType.RIGHT, bold: true }) })
+      );
+    }
+
+    posRows.push(new TableRow({ children: cells }));
+  });
+
   const positionsTable = new Table({
-    width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA },
-    columnWidths: colWidths,
-    borders: modernTableBorders,
+    width: { size: 100, type: WidthType.PERCENTAGE },
     rows: posRows
   });
 
-  const docChildren = [
-    letterheadTable,
-    titleTable,
-    metaTable,
-    new Paragraph({
-      spacing: { before: 200, after: 70 },
-      keepNext: true,
+  // Summen- & Kalkulationsblock
+  const summaryChildren = [];
+  if (timeMode !== 'none') {
+    summaryChildren.push(new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { before: 120, after: 40 },
       children: [
-        new TextRun({ text: 'AUSGEFÜHRTE LEISTUNGEN & POSITIONEN', bold: true, size: 16, color: PALETTE.primary, font: 'Segoe UI' })
+        new TextRun({ text: `Gesamt-Arbeitszeit${round15 ? ' (15-Min.-Rundung)' : ''}: `, bold: true, size: 19, color: '1E293B' }),
+        new TextRun({ text: `${formatMinutesToHHMM(calc.totalMinutes)} Std. (${formatMinutesToDecimal(calc.totalMinutes)} h)`, bold: true, size: 20, color: '1D4ED8' })
       ]
-    }),
-    positionsTable
-  ];
+    }));
+  }
 
-  // 5. Optional: Abrechnung / Kalkulation (wenn "Preise anzeigen" aktiv)
-  if (uiPrefs.showPrices) {
-    const bill = billTotalsForWord;
-    const qualLaborLines = Object.values(bill.byQualification)
-      .filter((q) => (q.isFlat ? q.count > 0 : q.minutes > 0))
-      .map((q) =>
-        q.isFlat
-          ? [`Pauschale (${q.count}× ${formatEuro(q.rate)})`, formatEuro(q.laborNet), 'normal']
-          : [`Arbeitszeit ${q.label} (${q.decHours.toFixed(2).replace('.', ',')} Std. × ${formatEuro(q.rate)}/Std.)`, formatEuro(q.laborNet), 'normal']
-      );
-    if (qualLaborLines.length === 0) {
-      qualLaborLines.push([`Arbeitszeit (${bill.decHours.toFixed(2).replace('.', ',')} Std.)`, formatEuro(bill.laborNet), 'normal']);
-    }
-    const billRowsData = [
-      ...qualLaborLines,
-      ['Anfahrtspauschale / Fahrtkosten', formatEuro(bill.travelCost), 'normal'],
-      ['Materialpauschale / -kosten', formatEuro(bill.materialCost), 'normal'],
-      ['Zwischensumme Netto', formatEuro(bill.totalNet), 'subtotal'],
-      [`zzgl. ${bill.vatRate} % MwSt.`, formatEuro(bill.vatAmount), 'normal'],
-      ['GESAMTBETRAG BRUTTO', formatEuro(bill.totalGross), 'total']
-    ];
-
-    const billCols = [pctToDxa(75), PAGE_CONTENT_DXA - pctToDxa(75)];
-    const billingTable = new Table({
-      width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA },
-      columnWidths: billCols,
-      borders: {
-        top: { style: BorderStyle.SINGLE, size: 6, color: PALETTE.emeraldMid },
-        bottom: { style: BorderStyle.SINGLE, size: 8, color: PALETTE.emeraldMid },
-        left: noBorderSide,
-        right: noBorderSide,
-        insideHorizontal: lightGridBorder,
-        insideVertical: noBorderSide
-      },
-      rows: [
-        new TableRow({
-          children: [
-            new TableCell({
-              columnSpan: 2,
-              shading: { type: ShadingType.CLEAR, fill: PALETTE.emeraldDark },
-              margins: { top: 80, bottom: 80, left: 120, right: 120 },
-              children: makeTextLines('ABRECHNUNG & KALKULATION', { bold: true, size: 16, color: 'FFFFFF' })
-            })
-          ]
-        }),
-        ...billRowsData.map(([lbl, val, rowType]) => {
-          const isTotal = rowType === 'total';
-          const isSubtotal = rowType === 'subtotal';
-          const fill = isTotal ? PALETTE.emeraldSoft : (isSubtotal ? PALETTE.surface : 'FFFFFF');
-          return new TableRow({
-            cantSplit: true,
-            children: [
-              new TableCell({
-                width: { size: billCols[0], type: WidthType.DXA },
-                shading: { type: ShadingType.CLEAR, fill },
-                margins: { top: isTotal ? 80 : 65, bottom: isTotal ? 80 : 65, left: 120, right: 100 },
-                children: makeTextLines(lbl, {
-                  bold: isTotal || isSubtotal,
-                  size: isTotal ? 19 : 17,
-                  color: isTotal ? PALETTE.emeraldDark : PALETTE.text
-                })
-              }),
-              new TableCell({
-                width: { size: billCols[1], type: WidthType.DXA },
-                shading: { type: ShadingType.CLEAR, fill },
-                margins: { top: isTotal ? 80 : 65, bottom: isTotal ? 80 : 65, left: 100, right: 120 },
-                children: makeTextLines(val, {
-                  bold: isTotal || isSubtotal,
-                  size: isTotal ? 19 : 17,
-                  color: isTotal ? PALETTE.emeraldDark : PALETTE.dark,
-                  alignment: AlignmentType.RIGHT
-                })
-              })
-            ]
-          });
-        })
-      ]
-    });
-
-    docChildren.push(
-      new Paragraph({ spacing: { before: 180, after: 40 }, children: [] }),
-      billingTable
+  if (showPrices) {
+    summaryChildren.push(
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        spacing: { before: 40, after: 20 },
+        children: [new TextRun({ text: `Arbeitslohn netto: ${formatCurrency(calc.laborNet)} €  |  Anfahrt: ${formatCurrency(calc.travelNet)} €  |  Materialkosten: ${formatCurrency(calc.materialNet)} €`, size: 17, color: '334155' })]
+      }),
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        spacing: { after: 20 },
+        children: [new TextRun({ text: `Summe Netto: ${formatCurrency(calc.totalNet)} €  |  zzgl. ${calc.vatRate} % MwSt.: ${formatCurrency(calc.vatAmount)} €`, size: 18, bold: true, color: '0F172A' })]
+      }),
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        spacing: { after: 80 },
+        children: [new TextRun({ text: `Gesamtbetrag (brutto): ${formatCurrency(calc.totalGross)} €`, size: 22, bold: true, color: '047857' })]
+      })
     );
   }
 
-  // 6. Leistungsbestätigung & Unterschriften als moderne Unterschriften-Karten
-  docChildren.push(
-    new Paragraph({
-      spacing: { before: 220, after: 35 },
-      keepNext: true,
-      children: [new TextRun({ text: 'LEISTUNGSBESTÄTIGUNG & UNTERSCHRIFTEN', bold: true, size: 16, color: PALETTE.primary, font: 'Segoe UI' })]
-    }),
-    new Paragraph({
-      spacing: { after: 110 },
-      keepNext: true,
-      children: [new TextRun({
-        text: 'Die fachgerechte Ausführung der aufgeführten Handwerksleistungen sowie der angegebene Zeit- und Materialaufwand werden hiermit bestätigt.',
-        size: 17,
-        color: PALETTE.muted,
-        font: 'Segoe UI'
-      })]
-    })
-  );
-
-  const sigCols = [pctToDxa(48), pctToDxa(4), PAGE_CONTENT_DXA - pctToDxa(48) - pctToDxa(4)];
-  const buildSigCell = (dataUrl, placeDateText, roleTitle, subLabel) => {
-    const cellParas = [
+  // Unterschriftenblock
+  const makeSigCell = async (dataUrl, placeText, labelText) => {
+    const cellChildren = [
       new Paragraph({
-        spacing: { after: 30 },
-        children: [new TextRun({ text: roleTitle.toUpperCase(), bold: true, size: 14, color: PALETTE.muted, font: 'Segoe UI' })]
+        spacing: { after: 40 },
+        children: [new TextRun({ text: placeText || `${comp.city ? comp.city.replace(/^D\s*-\s*\d+\s*/, '') : 'Ort'}, ${formatGermanDate(report.datum)}`, size: 17, color: '334155' })]
       })
     ];
-    if (placeDateText) {
-      cellParas.push(new Paragraph({
+    const sigBytes = dataUrlToUint8Array(dataUrl);
+    if (sigBytes) {
+      const dims = await getImageDimensions(dataUrl);
+      const ratio = dims.width / Math.max(1, dims.height);
+      cellChildren.push(new Paragraph({
         spacing: { after: 40 },
-        children: [new TextRun({ text: placeDateText, size: 17, bold: true, color: PALETTE.dark, font: 'Segoe UI' })]
+        children: [new ImageRun({ data: sigBytes, transformation: { width: Math.min(180, Math.round(48 * ratio)), height: 48 } })]
       }));
-    }
-    if (dataUrl) {
-      try {
-        cellParas.push(new Paragraph({
-          spacing: { after: 35 },
-          children: [
-            new ImageRun({
-              data: dataUrlToUint8Array(dataUrl),
-              transformation: { width: 170, height: 52 }
-            })
-          ]
-        }));
-      } catch (e) {
-        cellParas.push(new Paragraph({ spacing: { before: 440 }, children: [] }));
-      }
     } else {
-      cellParas.push(new Paragraph({ spacing: { before: 480 }, children: [] }));
+      cellChildren.push(new Paragraph({ spacing: { before: 340, after: 40 }, children: [new TextRun({ text: ' ', size: 18 })] }));
     }
-
-    cellParas.push(new Paragraph({
-      border: { top: { style: BorderStyle.SINGLE, size: 6, color: PALETTE.border } },
-      spacing: { before: 40, after: 0 },
-      children: [new TextRun({ text: subLabel, size: 16, color: PALETTE.muted, font: 'Segoe UI' })]
+    cellChildren.push(new Paragraph({
+      border: { top: { style: BorderStyle.SINGLE, size: 6, color: '64748B' } },
+      spacing: { before: 40 },
+      children: [new TextRun({ text: labelText, size: 16, bold: true, color: '334155' })]
     }));
-
-    return new TableCell({
-      width: { size: sigCols[0], type: WidthType.DXA },
-      shading: { type: ShadingType.CLEAR, fill: PALETTE.surface },
-      borders: {
-        top: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight },
-        bottom: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight },
-        left: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight },
-        right: { style: BorderStyle.SINGLE, size: 4, color: PALETTE.borderLight }
-      },
-      margins: { top: 90, bottom: 90, left: 120, right: 120 },
-      children: cellParas
-    });
+    return new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, borders: noBorders, children: cellChildren });
   };
 
+  const sigLeftCell = await makeSigCell(
+    report.signatureContractor,
+    report.signaturePlaceContractor,
+    `Ort, Datum / Unterschrift Auftragnehmer (${comp.name || 'Schreinerei Edwin Felten'})`
+  );
+  const sigRightCell = await makeSigCell(
+    report.signatureCustomer,
+    report.signaturePlaceCustomer,
+    'Ort, Datum / Unterschrift Auftraggeber (Kunde)'
+  );
+
   const signaturesTable = new Table({
-    width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA },
-    columnWidths: sigCols,
-    borders: noBorders,
-    rows: [
-      new TableRow({
-        cantSplit: true,
-        children: [
-          buildSigCell(
-            isValidImageDataUrl(sigs.contractor) ? sigs.contractor : '',
-            sigs.contractorPlaceDate || buildDefaultSignaturePlaceDate('contractor', currentReport),
-            'Auftragnehmer',
-            `Ort, Datum / Unterschrift (${comp.name || DEFAULT_COMPANY_DATA.name})`
-          ),
-          new TableCell({ width: { size: sigCols[1], type: WidthType.DXA }, children: [new Paragraph({ children: [] })] }),
-          buildSigCell(
-            isValidImageDataUrl(sigs.customer) ? sigs.customer : '',
-            sigs.customerPlaceDate || buildDefaultSignaturePlaceDate('customer', currentReport),
-            'Auftraggeber',
-            'Ort, Datum / Unterschrift Kunde'
-          )
-        ]
-      })
-    ]
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [new TableRow({ children: [sigLeftCell, sigRightCell] })]
   });
 
-  docChildren.push(signaturesTable);
+  const docChildren = [
+    letterHeadTable,
+    titleTable,
+    new Paragraph({ spacing: { after: 80 }, children: [] }),
+    orderTable,
+    new Paragraph({ spacing: { after: 100 }, children: [] }),
+    positionsTable,
+    ...summaryChildren,
+    new Paragraph({
+      spacing: { before: 140, after: 80 },
+      children: [new TextRun({ text: 'Die fachgerechte Ausführung der aufgeführten Handwerksleistungen sowie der angegebene Zeit- und Materialaufwand werden hiermit bestätigt.', size: 16, color: '475569' })]
+    }),
+    signaturesTable
+  ];
 
-  // 7. Anlage: Fotodokumentation (eigene Seite, moderne Karten-Darstellung)
-  if (photos.length > 0) {
+  // Optionale Foto-Dokumentation (2er-Raster)
+  const validPhotos = (report.photos || []).filter((p) => p && p.dataUrl);
+  if (validPhotos.length > 0) {
     docChildren.push(
       new Paragraph({
-        children: [new PageBreak()]
-      }),
-      new Paragraph({
-        spacing: { after: 30 },
-        keepNext: true,
-        children: [new TextRun({ text: 'ANLAGE: FOTODOKUMENTATION', bold: true, size: 28, color: PALETTE.dark, font: 'Segoe UI' })]
-      }),
-      new Paragraph({
-        spacing: { after: 150 },
-        keepNext: true,
-        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: PALETTE.primary } },
-        children: [new TextRun({
-          text: `Beleg-Nr.: ${currentReport.id || '-'} • Datum: ${germanDate} • Kunde: ${currentReport.kunde || '-'}`,
-          size: 17,
-          color: PALETTE.muted,
-          font: 'Segoe UI'
-        })]
+        pageBreakBefore: true,
+        spacing: { after: 80 },
+        children: [new TextRun({ text: `FOTO-DOKUMENTATION – Beleg ${report.id || '-'} (${formatGermanDate(report.datum)})`, bold: true, size: 22, color: '0F172A' })]
       })
     );
 
-    const photoCols = [pctToDxa(40), PAGE_CONTENT_DXA - pctToDxa(40)];
-    const photoTableRows = [
-      new TableRow({
-        tableHeader: true,
-        children: [
-          new TableCell({
-            width: { size: photoCols[0], type: WidthType.DXA },
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.primary },
-            margins: { top: 85, bottom: 85, left: 110, right: 110 },
-            children: makeTextLines('BESCHREIBUNG & AUFNAHMEDATEN', { bold: true, size: 15, color: 'FFFFFF' })
-          }),
-          new TableCell({
-            width: { size: photoCols[1], type: WidthType.DXA },
-            shading: { type: ShadingType.CLEAR, fill: PALETTE.primary },
-            margins: { top: 85, bottom: 85, left: 110, right: 110 },
-            children: makeTextLines('FOTO-NACHWEIS', { bold: true, size: 15, color: 'FFFFFF' })
-          })
-        ]
-      })
-    ];
+    const photoRows = [];
+    for (let i = 0; i < validPhotos.length; i += 2) {
+      const pair = [validPhotos[i], validPhotos[i + 1] || null];
+      const rowCells = [];
 
-    photos.forEach((photo, idx) => {
-      const origW = photo.width || 800;
-      const origH = photo.height || 600;
-      const targetW = 315;
-      const targetH = Math.round((origH * targetW) / origW);
-
-      const tagSuffix = photo.tag ? ` [${photo.tag.toUpperCase()}]` : '';
-      const metaParts = [];
-      if (photo.timestamp) metaParts.push(`Aufnahme: ${photo.timestamp}`);
-      if (photo.gpsText) metaParts.push(`GPS: ${photo.gpsText}`);
-
-      const descParas = [
-        new Paragraph({
-          spacing: { after: 65 },
-          children: [
-            new TextRun({ text: `Foto ${idx + 1}`, bold: true, size: 20, color: PALETTE.primary, font: 'Segoe UI' }),
-            ...(tagSuffix ? [new TextRun({ text: tagSuffix, bold: true, size: 16, color: PALETTE.amber, font: 'Segoe UI' })] : [])
-          ]
-        }),
-        ...makeTextLines((photo.caption || '').trim() || 'Ohne Beschreibung', { size: 18, color: PALETTE.text })
-      ];
-
-      if (metaParts.length > 0) {
-        descParas.push(new Paragraph({
-          spacing: { before: 90 },
-          children: [new TextRun({ text: metaParts.join('\n'), size: 15, color: PALETTE.muted, font: 'Segoe UI' })]
+      for (const p of pair) {
+        if (!p) {
+          rowCells.push(new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, borders: noBorders, children: [new Paragraph('')] }));
+          continue;
+        }
+        const imgBytes = dataUrlToUint8Array(p.dataUrl);
+        const cellInner = [];
+        if (imgBytes) {
+          const rawDims = await getImageDimensions(p.dataUrl);
+          const ratio = rawDims.width / Math.max(1, rawDims.height);
+          const targetW = 245;
+          const targetH = Math.min(220, Math.max(110, Math.round(targetW / Math.max(0.4, ratio))));
+          cellInner.push(new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 50 },
+            children: [new ImageRun({ data: imgBytes, transformation: { width: targetW, height: targetH } })]
+          }));
+        }
+        const tagPrefix = p.tag ? `[${p.tag}] ` : '';
+        const captionText = `${tagPrefix}${p.caption || `Foto #${i + 1}`}`;
+        cellInner.push(new Paragraph({
+          children: [new TextRun({ text: captionText, size: 16, bold: !!p.tag, color: '1E293B' })]
+        }));
+        rowCells.push(new TableCell({
+          width: { size: 50, type: WidthType.PERCENTAGE },
+          borders: cellBorders,
+          shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
+          children: cellInner
         }));
       }
+      photoRows.push(new TableRow({ children: rowCells }));
+    }
 
-      let imgPara;
-      try {
-        if (!isValidImageDataUrl(photo.dataUrl)) throw new Error('Ungültige Bilddaten');
-        const maxPhotoH = 260;
-        let finalW = targetW;
-        let finalH = targetH;
-        if (finalH > maxPhotoH) {
-          finalW = Math.round((finalW * maxPhotoH) / finalH);
-          finalH = maxPhotoH;
+    docChildren.push(new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: photoRows
+    }));
+  }
+
+  const doc = new Document({
+    sections: [{
+      properties: {
+        page: {
+          margin: { top: 680, right: 680, bottom: 680, left: 680 }
         }
-        imgPara = new Paragraph({
-          alignment: AlignmentType.CENTER,
-          keepLines: true,
-          children: [
-            new ImageRun({
-              data: dataUrlToUint8Array(photo.dataUrl),
-              transformation: { width: finalW, height: finalH }
-            })
+      },
+      children: docChildren
+    }]
+  });
+
+  const blob = await Packer.toBlob(doc);
+  triggerBlobDownload(blob, `${getReportFileBaseName(report)}.docx`);
+  showToast('Word-Dokument (.docx) wurde heruntergeladen.', 'success');
+}
+
+/* ==========================================================================
+   2. EXCEL-EXPORT (.xlsx)
+   ========================================================================== */
+async function exportToExcel(reportData = null, overrideOptions = {}) {
+  if (typeof window.ExcelJS === 'undefined') {
+    showToast('Excel-Bibliothek (ExcelJS) wird noch geladen – bitte kurz warten.', 'warning');
+    return;
+  }
+
+  const report = reportData ? normalizeReport(reportData) : getCurrentReportData();
+  const { showPrices } = getEffectiveExportOptions(overrideOptions);
+  const comp = loadCompanyProfile();
+  const calc = calculateReportFinancials(report);
+
+  const wb = new window.ExcelJS.Workbook();
+  wb.creator = comp.name || 'Schreinerei Edwin Felten';
+  wb.created = new Date();
+
+  const ws = wb.addWorksheet('Leistungsnachweis', {
+    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
+
+  ws.columns = [
+    { key: 'pos', width: 7 },
+    { key: 'start', width: 10 },
+    { key: 'ende', width: 10 },
+    { key: 'pause', width: 11 },
+    { key: 'dauer', width: 12 },
+    { key: 'qual', width: 18 },
+    { key: 'taetigkeit', width: 36 },
+    { key: 'material', width: 28 },
+    { key: 'sonstiges', width: 22 },
+    ...(showPrices ? [{ key: 'betrag', width: 15 }] : [])
+  ];
+
+  const maxColLetter = showPrices ? 'J' : 'I';
+
+  // Briefkopf
+  ws.mergeCells(`A1:${maxColLetter}1`);
+  ws.getCell('A1').value = comp.name || 'Schreinerei Edwin Felten';
+  ws.getCell('A1').font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FF0F172A' } };
+
+  ws.mergeCells(`A2:${maxColLetter}2`);
+  ws.getCell('A2').value = [comp.street, comp.city, comp.phone ? `Tel.: ${comp.phone}` : '', comp.email].filter(Boolean).join(' • ');
+  ws.getCell('A2').font = { name: 'Calibri', size: 10, color: { argb: 'FF475569' } };
+
+  ws.mergeCells(`A4:${maxColLetter}4`);
+  ws.getCell('A4').value = `LEISTUNGSNACHWEIS – Beleg-Nr. ${report.id || '-'} vom ${formatGermanDate(report.datum)}`;
+  ws.getCell('A4').font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FF1D4ED8' } };
+
+  ws.getCell('A6').value = 'Kunde / Auftraggeber:';
+  ws.getCell('A6').font = { bold: true };
+  ws.mergeCells(`B6:E6`);
+  ws.getCell('B6').value = report.kunde || '-';
+
+  ws.getCell('F6').value = 'Projekt:';
+  ws.getCell('F6').font = { bold: true };
+  ws.mergeCells(`G6:${maxColLetter}6`);
+  ws.getCell('G6').value = report.projekt || '-';
+
+  ws.getCell('A7').value = 'Einsatzort / Adresse:';
+  ws.getCell('A7').font = { bold: true };
+  ws.mergeCells(`B7:${maxColLetter}7`);
+  ws.getCell('B7').value = report.adresse || '-';
+
+  const headerRowIdx = 9;
+  const headers = ['Pos.', 'Start', 'Ende', 'Pause (Min.)', 'Dauer (HH:MM)', 'Qualifikation', 'Tätigkeit', 'Material', 'Sonstiges'];
+  if (showPrices) headers.push('Netto (€)');
+
+  const headerRow = ws.getRow(headerRowIdx);
+  headerRow.values = headers;
+  headerRow.height = 24;
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+    };
+  });
+
+  let currentRow = headerRowIdx + 1;
+  calc.positionDetails.forEach((pos, idx) => {
+    const isPauschale = pos.qualifikation === 'pauschale';
+    const rowVals = [
+      idx + 1,
+      isPauschale ? '-' : (pos.start || '-'),
+      isPauschale ? '-' : (pos.ende || '-'),
+      isPauschale ? '-' : (Number(pos.pause) || 0),
+      isPauschale ? 'Pauschal' : formatMinutesToHHMM(pos.minutes),
+      getQualificationLabel(pos.qualifikation),
+      pos.taetigkeit || '',
+      pos.material || '',
+      pos.sonstiges || ''
+    ];
+    if (showPrices) rowVals.push(Number(pos.lineNet.toFixed(2)));
+
+    const r = ws.getRow(currentRow);
+    r.values = rowVals;
+    const lineCount = Math.max(
+      1,
+      String(pos.taetigkeit || '').split('\n').length,
+      String(pos.material || '').split('\n').length
+    );
+    r.height = Math.max(22, lineCount * 16);
+
+    r.eachCell((cell, colNum) => {
+      cell.alignment = {
+        vertical: 'top',
+        horizontal: colNum <= 5 ? 'center' : (showPrices && colNum === 10 ? 'right' : 'left'),
+        wrapText: true
+      };
+      if (showPrices && colNum === 10) {
+        cell.numFmt = '#,##0.00 "€"';
+      }
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+      };
+    });
+    currentRow++;
+  });
+
+  currentRow += 1;
+  ws.getCell(`D${currentRow}`).value = 'Gesamt-Arbeitszeit:';
+  ws.getCell(`D${currentRow}`).font = { bold: true };
+  ws.getCell(`E${currentRow}`).value = `${formatMinutesToHHMM(calc.totalMinutes)} Std. (${formatMinutesToDecimal(calc.totalMinutes)} h)`;
+  ws.getCell(`E${currentRow}`).font = { bold: true, color: { argb: 'FF1D4ED8' } };
+
+  if (showPrices) {
+    currentRow += 1;
+    ws.getCell(`I${currentRow}`).value = 'Arbeitslohn netto:';
+    ws.getCell(`J${currentRow}`).value = Number(calc.laborNet.toFixed(2));
+    ws.getCell(`J${currentRow}`).numFmt = '#,##0.00 "€"';
+
+    currentRow += 1;
+    ws.getCell(`I${currentRow}`).value = 'Anfahrt netto:';
+    ws.getCell(`J${currentRow}`).value = Number(calc.travelNet.toFixed(2));
+    ws.getCell(`J${currentRow}`).numFmt = '#,##0.00 "€"';
+
+    currentRow += 1;
+    ws.getCell(`I${currentRow}`).value = 'Materialkosten netto:';
+    ws.getCell(`J${currentRow}`).value = Number(calc.materialNet.toFixed(2));
+    ws.getCell(`J${currentRow}`).numFmt = '#,##0.00 "€"';
+
+    currentRow += 1;
+    ws.getCell(`I${currentRow}`).value = 'Summe Netto:';
+    ws.getCell(`I${currentRow}`).font = { bold: true };
+    ws.getCell(`J${currentRow}`).value = Number(calc.totalNet.toFixed(2));
+    ws.getCell(`J${currentRow}`).font = { bold: true };
+    ws.getCell(`J${currentRow}`).numFmt = '#,##0.00 "€"';
+
+    currentRow += 1;
+    ws.getCell(`I${currentRow}`).value = `zzgl. ${calc.vatRate} % MwSt.:`;
+    ws.getCell(`J${currentRow}`).value = Number(calc.vatAmount.toFixed(2));
+    ws.getCell(`J${currentRow}`).numFmt = '#,##0.00 "€"';
+
+    currentRow += 1;
+    ws.getCell(`I${currentRow}`).value = 'Gesamtbetrag (brutto):';
+    ws.getCell(`I${currentRow}`).font = { bold: true, color: { argb: 'FF047857' } };
+    ws.getCell(`J${currentRow}`).value = Number(calc.totalGross.toFixed(2));
+    ws.getCell(`J${currentRow}`).font = { bold: true, color: { argb: 'FF047857' } };
+    ws.getCell(`J${currentRow}`).numFmt = '#,##0.00 "€"';
+  }
+
+  // Zweites Tabellenblatt für Fotos, falls vorhanden
+  const validPhotos = (report.photos || []).filter((p) => p && p.dataUrl);
+  if (validPhotos.length > 0) {
+    const wsPhotos = wb.addWorksheet('Foto-Dokumentation');
+    wsPhotos.columns = [
+      { key: 'nr', width: 8 },
+      { key: 'tag', width: 16 },
+      { key: 'caption', width: 42 },
+      { key: 'image', width: 46 }
+    ];
+    wsPhotos.getRow(1).values = ['Nr.', 'Kategorie', 'Beschreibung', 'Aufnahme'];
+    wsPhotos.getRow(1).font = { bold: true };
+
+    for (let i = 0; i < validPhotos.length; i++) {
+      const p = validPhotos[i];
+      const rowNum = i + 2;
+      const r = wsPhotos.getRow(rowNum);
+      r.values = [i + 1, p.tag || '-', p.caption || '', ''];
+      r.height = 165;
+      r.alignment = { vertical: 'top', wrapText: true };
+
+      const imgId = wb.addImage({
+        base64: p.dataUrl,
+        extension: getImageFormatFromDataUrl(p.dataUrl)
+      });
+      wsPhotos.addImage(imgId, {
+        tl: { col: 3.1, row: rowNum - 0.9 },
+        ext: { width: 280, height: 205 }
+      });
+    }
+  }
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  triggerBlobDownload(blob, `${getReportFileBaseName(report)}.xlsx`);
+  showToast('Excel-Arbeitsmappe (.xlsx) wurde heruntergeladen.', 'success');
+}
+
+/* ==========================================================================
+   3. CSV-EXPORT (.csv)
+   ========================================================================== */
+function exportToCsv(reportData = null) {
+  const report = reportData ? normalizeReport(reportData) : getCurrentReportData();
+  const calc = calculateReportFinancials(report);
+  const esc = (val) => `"${String(val ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
+
+  const header = [
+    'Beleg-Nr.', 'Datum', 'Kunde', 'Projekt', 'Adresse',
+    'Pos.', 'Start', 'Ende', 'Pause_Min', 'Dauer_HHMM', 'Dauer_Dezimal',
+    'Qualifikation', 'Taetigkeit', 'Material', 'Sonstiges', 'Betrag_Netto_EUR'
+  ];
+
+  const lines = [header.map(esc).join(';')];
+  calc.positionDetails.forEach((pos, idx) => {
+    const isPauschale = pos.qualifikation === 'pauschale';
+    lines.push([
+      report.id || '',
+      formatGermanDate(report.datum),
+      report.kunde || '',
+      report.projekt || '',
+      report.adresse || '',
+      idx + 1,
+      isPauschale ? '' : (pos.start || ''),
+      isPauschale ? '' : (pos.ende || ''),
+      isPauschale ? 0 : (Number(pos.pause) || 0),
+      isPauschale ? 'Pauschal' : formatMinutesToHHMM(pos.minutes),
+      isPauschale ? '0,00' : formatMinutesToDecimal(pos.minutes),
+      getQualificationLabel(pos.qualifikation),
+      pos.taetigkeit || '',
+      pos.material || '',
+      pos.sonstiges || '',
+      formatCurrency(pos.lineNet)
+    ].map(esc).join(';'));
+  });
+
+  const csvContent = '\uFEFF' + lines.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  triggerBlobDownload(blob, `${getReportFileBaseName(report)}.csv`);
+  showToast('CSV-Datei wurde heruntergeladen.', 'success');
+}
+
+/* ==========================================================================
+   4. ZENTRALES AUSGABE-, EXPORT- & TEILEN-CENTER (MODAL)
+   ========================================================================== */
+function buildShareSummaryText(report) {
+  const comp = loadCompanyProfile();
+  const calc = calculateReportFinancials(report);
+  const showPrices = typeof getShowPrices === 'function' ? getShowPrices() : false;
+
+  const lines = [
+    `LEISTUNGSNACHWEIS ${report.id || ''} (${formatGermanDate(report.datum)})`,
+    `${comp.name || 'Schreinerei Edwin Felten'}`,
+    `----------------------------------------`,
+    `Kunde: ${report.kunde || '-'}`,
+    report.projekt ? `Projekt: ${report.projekt}` : null,
+    report.adresse ? `Einsatzort: ${report.adresse}` : null,
+    ``,
+    `Ausgeführte Positionen:`
+  ].filter((l) => l !== null);
+
+  calc.positionDetails.forEach((pos, idx) => {
+    const dur = pos.qualifikation === 'pauschale' ? 'Pauschal' : `${formatMinutesToHHMM(pos.minutes)} Std.`;
+    lines.push(`${idx + 1}. [${dur} | ${getQualificationLabel(pos.qualifikation)}] ${pos.taetigkeit || '-'}`);
+    if (pos.material) lines.push(`   Material: ${pos.material}`);
+  });
+
+  lines.push(``);
+  lines.push(`Gesamt-Arbeitszeit: ${formatMinutesToHHMM(calc.totalMinutes)} Std. (${formatMinutesToDecimal(calc.totalMinutes)} h)`);
+
+  if (showPrices) {
+    lines.push(`Summe Netto: ${formatCurrency(calc.totalNet)} € | Gesamt Brutto: ${formatCurrency(calc.totalGross)} €`);
+  }
+
+  const sigCount = (report.signatureContractor ? 1 : 0) + (report.signatureCustomer ? 1 : 0);
+  lines.push(`Unterschriften: ${sigCount}/2 | Fotos: ${(report.photos || []).length}`);
+
+  return lines.join('\n');
+}
+
+function updateHubTimeModeButtons() {
+  document.querySelectorAll('.hub-time-btn').forEach((btn) => {
+    const mode = btn.getAttribute('data-hub-time-mode');
+    const isActive = mode === hubTimeMode;
+    btn.className = isActive
+      ? 'hub-time-btn flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-soft border-brand-600 bg-brand-50 text-brand-900 shadow-2xs'
+      : 'hub-time-btn flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-soft border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+  });
+}
+
+function renderOutputHubChecklist(report) {
+  const grid = document.getElementById('hub-checklist-grid');
+  if (!grid) return;
+
+  const hasCustomer = Boolean((report.kunde || '').trim());
+  const hasPositions = (report.positions || []).some((p) => (p.taetigkeit || '').trim());
+  const hasCustomerSig = Boolean(report.signatureCustomer);
+  const photoCount = (report.photos || []).length;
+
+  const items = [
+    { ok: hasCustomer, label: hasCustomer ? 'Kunde erfasst' : 'Kunde fehlt' },
+    { ok: hasPositions, label: hasPositions ? `${report.positions.length} Position(en)` : 'Keine Tätigkeit' },
+    { ok: hasCustomerSig, label: hasCustomerSig ? 'Kunden-Signatur' : 'Ohne Kunden-Sign.' },
+    { ok: photoCount > 0, label: photoCount > 0 ? `${photoCount} Foto(s)` : 'Keine Fotos', neutral: photoCount === 0 }
+  ];
+
+  grid.innerHTML = items.map((item) => {
+    const cls = item.ok
+      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+      : (item.neutral ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-amber-50 border-amber-200 text-amber-800');
+    const dot = item.ok ? 'bg-emerald-500' : (item.neutral ? 'bg-slate-400' : 'bg-amber-500');
+    return `
+      <div class="px-2.5 py-2 rounded-lg border ${cls} flex items-center gap-2 font-semibold">
+        <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
+        <span class="truncate">${item.label}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function openOutputHubModal(overrideReport = null, options = {}) {
+  const modal = document.getElementById('output-hub-modal');
+  if (!modal) return;
+
+  const report = overrideReport ? normalizeReport(overrideReport) : getCurrentReportData();
+  const calc = calculateReportFinancials(report);
+
+  const badge = document.getElementById('hub-doc-badge');
+  const subtitle = document.getElementById('hub-doc-subtitle');
+  const totalSummary = document.getElementById('hub-total-summary');
+  const priceCheckbox = document.getElementById('hub-toggle-prices');
+  const previewText = document.getElementById('share-preview-text');
+  const previewBox = document.getElementById('hub-share-preview-box');
+  const attachBox = document.getElementById('share-attachments-box');
+  const attachLabel = document.getElementById('share-attachments-label');
+
+  if (badge) badge.textContent = report.id || '-';
+  if (subtitle) subtitle.textContent = `${report.kunde || 'Ohne Kunde'} • ${formatGermanDate(report.datum)}`;
+  if (totalSummary) {
+    totalSummary.textContent = `${formatMinutesToHHMM(calc.totalMinutes)} Std. (${formatMinutesToDecimal(calc.totalMinutes)} h)`;
+  }
+
+  if (priceCheckbox) {
+    priceCheckbox.checked = typeof getShowPrices === 'function' ? getShowPrices() : false;
+  }
+
+  updateHubTimeModeButtons();
+  renderOutputHubChecklist(report);
+
+  if (previewText) previewText.value = buildShareSummaryText(report);
+  if (previewBox && options.focusShare) {
+    previewBox.classList.remove('hidden');
+  }
+
+  const photoCount = (report.photos || []).length;
+  if (attachBox) {
+    if (photoCount > 0) {
+      attachBox.classList.remove('hidden');
+      if (attachLabel) attachLabel.textContent = `${photoCount} Foto(s) als Einzelbilder herunterladen:`;
+    } else {
+      attachBox.classList.add('hidden');
+    }
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeOutputHubModal() {
+  const modal = document.getElementById('output-hub-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+function shareReport(overrideReport = null) {
+  openOutputHubModal(overrideReport, { focusShare: true });
+}
+
+function downloadAllReportPhotosAsJpg(reportData = null) {
+  const report = reportData ? normalizeReport(reportData) : getCurrentReportData();
+  const photos = (report.photos || []).filter((p) => p && p.dataUrl);
+  if (photos.length === 0) {
+    showToast('Keine Fotos zum Herunterladen vorhanden.', 'info');
+    return;
+  }
+  const base = getReportFileBaseName(report);
+  photos.forEach((p, idx) => {
+    const bytes = dataUrlToUint8Array(p.dataUrl);
+    if (!bytes) return;
+    const blob = new Blob([bytes], { type: 'image/jpeg' });
+    setTimeout(() => {
+      triggerBlobDownload(blob, `${base}_Foto_${idx + 1}.jpg`);
+    }, idx * 250);
+  });
+  showToast(`${photos.length} Foto(s) werden heruntergeladen.`, 'success');
+}
+
+function initOutputHubListeners() {
+  const modal = document.getElementById('output-hub-modal');
+  const closeBtn = document.getElementById('close-output-hub-btn');
+  const cancelBtn = document.getElementById('cancel-output-hub-btn');
+
+  if (closeBtn) closeBtn.addEventListener('click', closeOutputHubModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeOutputHubModal);
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeOutputHubModal();
+    });
+  }
+
+  document.querySelectorAll('.hub-time-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      hubTimeMode = btn.getAttribute('data-hub-time-mode') || 'full';
+      updateHubTimeModeButtons();
+    });
+  });
+
+  const hubPriceToggle = document.getElementById('hub-toggle-prices');
+  if (hubPriceToggle) {
+    hubPriceToggle.addEventListener('change', () => {
+      if (typeof setShowPrices === 'function') setShowPrices(hubPriceToggle.checked);
+      const mainToggle = document.getElementById('toggle-show-prices');
+      if (mainToggle) mainToggle.checked = hubPriceToggle.checked;
+      if (typeof updateTotals === 'function') updateTotals();
+      const previewText = document.getElementById('share-preview-text');
+      if (previewText) previewText.value = buildShareSummaryText(getCurrentReportData());
+    });
+  }
+
+  const togglePreviewBtn = document.getElementById('hub-toggle-preview-btn');
+  if (togglePreviewBtn) {
+    togglePreviewBtn.addEventListener('click', () => {
+      const box = document.getElementById('hub-share-preview-box');
+      if (box) box.classList.toggle('hidden');
+    });
+  }
+
+  document.getElementById('hub-btn-word')?.addEventListener('click', () => exportToWord(null, { timeMode: hubTimeMode }));
+  document.getElementById('hub-btn-excel')?.addEventListener('click', () => exportToExcel(null, { timeMode: hubTimeMode }));
+  document.getElementById('hub-btn-csv')?.addEventListener('click', () => exportToCsv(null));
+  document.getElementById('hub-btn-print')?.addEventListener('click', () => {
+    closeOutputHubModal();
+    setTimeout(() => window.print(), 150);
+  });
+
+  document.getElementById('btn-share-download-photos')?.addEventListener('click', () => downloadAllReportPhotosAsJpg());
+
+  document.getElementById('btn-share-copy')?.addEventListener('click', async () => {
+    const text = buildShareSummaryText(getCurrentReportData());
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Nachweis-Text in die Zwischenablage kopiert.', 'success');
+    } catch {
+      const ta = document.getElementById('share-preview-text');
+      if (ta) {
+        document.getElementById('hub-share-preview-box')?.classList.remove('hidden');
+        ta.select();
+        document.execCommand('copy');
+        showToast('Text kopiert.', 'success');
+      }
+    }
+  });
+
+  document.getElementById('btn-share-whatsapp')?.addEventListener('click', () => {
+    const text = buildShareSummaryText(getCurrentReportData());
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  });
+
+  document.getElementById('btn-share-mail')?.addEventListener('click', () => {
+    const report = getCurrentReportData();
+    const subject = `Leistungsnachweis ${report.id || ''} – ${report.kunde || 'Kunde'} (${formatGermanDate(report.datum)})`;
+    const body = buildShareSummaryText(report);
+    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  });
+
+  document.getElementById('hub-btn-native-share')?.addEventListener('click', async () => {
+    const report = getCurrentReportData();
+    const text = buildShareSummaryText(report);
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Leistungsnachweis ${report.id || ''}`,
+          text
+        });
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          showToast('Teilen abgebrochen oder nicht unterstützt.', 'info');
+        }
+      }
+    } else {
+      showToast('System-Teilen wird von diesem Browser nicht unterstützt – nutze WhatsApp, E-Mail oder Text kopieren.', 'info');
+    }
+  });
+}

@@ -1,617 +1,592 @@
-'use strict';
+/* ==========================================================================
+   DATEI: js/media.js
+   Touch-Unterschriften (Canvas) & Foto-Dokumentation (inkl. Komprimierung,
+   optionalem Zeitstempel, GPS-Koordinaten, Lightbox & DIN-A4-Drucksteuerung)
+   ========================================================================== */
 
-// =========================================================================
-// MEDIEN: FOTO-DOKUMENTATION & DIGITALE TOUCH-UNTERSCHRIFTEN
-// =========================================================================
-// ========================================================================= 
-// FOTO-DOKUMENTATION (KOMPRIMIERUNG, ZEITSTEMPEL, GPS, TAGGING & RENDERING) 
-// ========================================================================= 
-function getCurrentPositionOptional(timeoutMs = 3500) { 
-return new Promise((resolve) => { 
-if (!navigator.geolocation) { 
-resolve(null); 
-return; 
-} 
-navigator.geolocation.getCurrentPosition( 
-(pos) => { 
-resolve({ 
-lat: pos.coords.latitude.toFixed(5), 
-lon: pos.coords.longitude.toFixed(5) 
-}); 
-}, 
-() => resolve(null), 
-{ enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60000 } 
-); 
-}); 
-} 
+let currentPhotos = [];
 
-function formatPhotoTimestamp(dateObj = new Date()) { 
-const d = String(dateObj.getDate()).padStart(2, '0'); 
-const m = String(dateObj.getMonth() + 1).padStart(2, '0'); 
-const y = dateObj.getFullYear(); 
-const hh = String(dateObj.getHours()).padStart(2, '0'); 
-const mm = String(dateObj.getMinutes()).padStart(2, '0'); 
-return `${d}.${m}.${y} ${hh}:${mm}`; 
-} 
-
-async function compressImageFile(file, maxSize = 640, quality = 0.55, stampText = '') { 
-let source = null;
-let objectUrl = null;
-let rawW = 640;
-let rawH = 480;
-
-if (typeof createImageBitmap === 'function') {
-try {
-const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-source = bitmap;
-rawW = bitmap.width || 640;
-rawH = bitmap.height || 480;
-} catch (e) {
-source = null;
-}
-}
-
-if (!source) {
-objectUrl = URL.createObjectURL(file);
-source = await new Promise((resolve, reject) => {
-const img = new Image();
-img.onload = () => resolve(img);
-img.onerror = (err) => reject(err);
-img.src = objectUrl;
-});
-rawW = source.naturalWidth || source.width || 640;
-rawH = source.naturalHeight || source.height || 480;
-}
-
-try {
-let width = rawW;
-let height = rawH;
-
-if (width >= height && width > maxSize) { 
-height = Math.round((height * maxSize) / width); 
-width = maxSize; 
-} else if (height > width && height > maxSize) { 
-width = Math.round((width * maxSize) / height); 
-height = maxSize; 
-} 
-
-const canvas = document.createElement('canvas'); 
-canvas.width = width; 
-canvas.height = height; 
-const ctx = canvas.getContext('2d'); 
-ctx.fillStyle = '#ffffff'; 
-ctx.fillRect(0, 0, width, height); 
-ctx.drawImage(source, 0, 0, width, height); 
-
-if (stampText) { 
-const fontSize = Math.max(12, Math.round(width * 0.022)); 
-ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`; 
-const padX = Math.round(fontSize * 0.65); 
-const padY = Math.round(fontSize * 0.4); 
-const textMetrics = ctx.measureText(stampText); 
-const boxW = textMetrics.width + padX * 2; 
-const boxH = fontSize + padY * 2; 
-const margin = Math.max(8, Math.round(width * 0.015)); 
-const boxX = width - boxW - margin; 
-const boxY = height - boxH - margin; 
-
-ctx.fillStyle = 'rgba(15, 23, 42, 0.72)'; 
-ctx.beginPath(); 
-if (ctx.roundRect) { 
-ctx.roundRect(boxX, boxY, boxW, boxH, 6); 
-} else { 
-ctx.rect(boxX, boxY, boxW, boxH); 
-} 
-ctx.fill(); 
-
-ctx.fillStyle = '#f8fafc'; 
-ctx.textBaseline = 'middle'; 
-ctx.fillText(stampText, boxX + padX, boxY + boxH / 2); 
-} 
-
-const compressedDataUrl = canvas.toDataURL('image/jpeg', quality); 
-canvas.width = 0; 
-canvas.height = 0; 
-return { dataUrl: compressedDataUrl, width, height }; 
-} finally {
-if (source && typeof source.close === 'function') {
-try { source.close(); } catch (e) {}
-}
-if (objectUrl) {
-URL.revokeObjectURL(objectUrl);
-}
-}
-} 
-
-function getPhotoTagBadgeHtml(tagValue, extraClasses = '') { 
-if (!tagValue) return ''; 
-const found = PHOTO_TAGS.find((t) => t.value === tagValue); 
-const cls = found ? found.badgeClass : 'bg-slate-100 text-slate-700 border-slate-200'; 
-return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold border ${cls} ${extraClasses}">${escapeHtml(tagValue)}</span>`; 
-} 
-
-function renderPhotos() { 
-const photos = Array.isArray(currentReport.fotos) ? currentReport.fotos : []; 
-const gridEl = document.getElementById('photos-grid'); 
-const emptyEl = document.getElementById('photos-empty-state'); 
-const badgeEl = document.getElementById('photo-count-badge'); 
-const sectionEl = document.getElementById('section-photos'); 
-
-badgeEl.textContent = `${photos.length} ${photos.length === 1 ? 'Foto' : 'Fotos'}`; 
-const navPhotoEl = document.getElementById('nav-photo-count'); 
-if (navPhotoEl) navPhotoEl.textContent = String(photos.length); 
-
-const cloudPhotoCount = Number(currentReport.cloudPhotoCount || 0);
-if (photos.length === 0) { 
-emptyEl.classList.remove('hidden'); 
-if (cloudPhotoCount > 0) {
- emptyEl.innerHTML = `
- <p class="text-xs sm:text-sm font-semibold text-blue-800">${cloudPhotoCount} ${cloudPhotoCount === 1 ? 'Foto ist' : 'Fotos sind'} in der Firebase Cloud gespeichert</p>
- <p class="text-xs text-slate-500 mt-1">Die Bilder werden automatisch aus der Cloud nachgeladen, sobald eine Verbindung besteht.</p>
- <button type="button" id="btn-reload-cloud-photos" class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-soft shadow-sm">
-  <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
-  <span>Fotos jetzt aus Cloud laden</span>
- </button>
- `;
- const reloadBtn = document.getElementById('btn-reload-cloud-photos');
- if (reloadBtn) {
-  reloadBtn.addEventListener('click', () => reloadCurrentReportPhotosFromCloud());
- }
- if (typeof refreshIcons === 'function') refreshIcons();
-} else {
- emptyEl.innerHTML = `
- <p class="text-xs sm:text-sm font-medium text-slate-600">Keine Fotos angehängt</p>
- <p class="text-xs text-slate-400 mt-1">Dokumentiere Baustellenzustand, verdeckte Leitungen oder das Arbeitsergebnis (wird direkt in Word und Excel eingebettet).</p>
- `;
-}
-gridEl.classList.add('hidden'); 
-gridEl.classList.remove('grid'); 
-sectionEl.classList.add('no-print'); 
-gridEl.innerHTML = ''; 
-return; 
-} 
-
-sectionEl.classList.remove('no-print'); 
-emptyEl.classList.add('hidden'); 
-gridEl.classList.remove('hidden'); 
-gridEl.classList.add('grid'); 
-
-gridEl.innerHTML = photos.map((photo, idx) => { 
-const activeTag = photo.tag || ''; 
-const tagButtonsHtml = PHOTO_TAGS.filter((t) => t.value !== '').map((t) => { 
-const isSelected = activeTag === t.value; 
-const btnStyle = isSelected 
-? `${t.badgeClass} ring-1 ring-slate-400/50 font-bold` 
-: 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 font-medium'; 
-return `<button type="button" data-photo-tag-idx="${idx}" data-photo-tag-val="${escapeHtml(t.value)}" class="px-2 py-0.5 rounded-md text-[11px] border transition-soft ${btnStyle}">${escapeHtml(t.label)}</button>`; 
-}).join(''); 
-
-const metaParts = []; 
-if (photo.timestamp) metaParts.push(photo.timestamp); 
-if (photo.gpsText) metaParts.push(`GPS: ${photo.gpsText}`); 
-const metaLine = metaParts.join(' • '); 
-
-return ` 
-<div class="print-photo-card bg-slate-50 rounded-xl border border-slate-200 p-2.5 flex flex-col gap-2"> 
-<div class="relative aspect-[4/3] h-48 sm:h-52 w-full overflow-hidden rounded-lg bg-slate-200 border border-slate-200"> 
-<img 
-src="${photo.dataUrl}" 
-data-photo-zoom="${idx}" 
-alt="Foto ${idx + 1}" 
-title="Zum Vergrößern klicken" 
-class="w-full h-full object-cover cursor-zoom-in hover:scale-[1.02] transition-transform duration-200" 
-/> 
-<button 
-type="button" 
-data-photo-delete="${idx}" 
-title="Foto entfernen" 
-class="no-print absolute top-2 right-2 z-10 p-1.5 rounded-lg bg-slate-900/80 text-white hover:bg-rose-600 transition-soft shadow" 
-> 
-<i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i> 
-</button> 
-<div class="no-print absolute top-2 left-2 flex flex-wrap items-center gap-1"> 
-<span class="px-2 py-0.5 rounded bg-slate-900/75 text-white text-[11px] font-semibold"> 
-Foto ${idx + 1} 
-</span> 
-${photo.cloudSynced
- ? '<span title="In Firebase Cloud gesichert" class="px-1.5 py-0.5 rounded bg-emerald-600/90 text-white text-[10px] font-semibold shadow-sm">☁️ Cloud</span>'
- : '<span title="Nur lokal gespeichert – wird bei Verbindung synchronisiert" class="px-1.5 py-0.5 rounded bg-amber-500/90 text-white text-[10px] font-semibold shadow-sm">⏳ Lokal</span>'}
-${getPhotoTagBadgeHtml(activeTag, 'shadow-sm')} 
-</div> 
-</div> 
-
-<!-- Schnell-Tagging (Vorher / Nachher / Mangel / Material) --> 
-<div class="no-print flex flex-wrap items-center gap-1"> 
-${tagButtonsHtml} 
-</div> 
-
-<textarea 
-rows="1" 
-data-photo-caption="${idx}" 
-placeholder="Bildbeschreibung (optional)..." 
-class="auto-grow no-print w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" 
->${escapeHtml(photo.caption || '')}</textarea> 
-
-${metaLine ? `<div class="no-print text-[11px] text-slate-400 flex items-center gap-1 px-0.5"><i data-lucide="clock" class="w-3 h-3 shrink-0"></i><span class="truncate">${escapeHtml(metaLine)}</span></div>` : ''} 
-
-<div class="hidden print-photo-caption"> 
-<div class="flex items-center justify-between gap-2"> 
-<strong>Foto ${idx + 1}${activeTag ? ` [${escapeHtml(activeTag.toUpperCase())}]` : ''}:</strong> 
-${metaLine ? `<span class="text-[7.5pt] text-slate-500">${escapeHtml(metaLine)}</span>` : ''} 
-</div> 
-<div id="print-caption-text-${idx}" class="print-mirror-text">${escapeHtml(photo.caption || 'Ohne Beschreibung')}</div> 
-</div> 
-</div> 
-`; 
-}).join(''); 
-
-refreshIcons(); 
-requestAnimationFrame(() => autoResizeAllFields(gridEl)); 
-} 
-
-let isLoadingCloudPhotos = false;
-
-async function reloadCurrentReportPhotosFromCloud(silent = false) {
- const targetReportId = currentReport?.id;
- if (!targetReportId || !window.StundenzettelCloud?.fetchReportPhotos || isLoadingCloudPhotos) return;
-
- isLoadingCloudPhotos = true;
- if (!silent) showToast('Lade Fotos aus der Cloud...', 'info');
- try {
-  const cloudPhotos = await window.StundenzettelCloud.fetchReportPhotos(targetReportId);
-  if (Array.isArray(cloudPhotos) && cloudPhotos.length > 0) {
-   const idx = savedReports.findIndex((r) => r.id === targetReportId);
-   if (idx >= 0) {
-    savedReports[idx].fotos = cloudPhotos;
-    savedReports[idx].cloudPhotoCount = cloudPhotos.length;
-    await idbStore.set(STORAGE_KEY_REPORTS, savedReports);
-   }
-   if (currentReport?.id === targetReportId) {
-    currentReport.fotos = cloudPhotos;
-    currentReport.cloudPhotoCount = cloudPhotos.length;
-    await saveDraft();
-    renderPhotos();
-   }
-   await updateStorageQuotaUI();
-   if (!silent) showToast(`${cloudPhotos.length} Foto(s) aus der Cloud geladen.`, 'success');
-  } else if (!silent) {
-   showToast('Keine Cloud-Fotos für diesen Beleg gefunden.', 'warning');
+const signaturePads = {
+  contractor: {
+    canvas: null,
+    ctx: null,
+    drawing: false,
+    hasInk: false,
+    unlocked: false,
+    lastDataUrl: '',
+    lastX: 0,
+    lastY: 0
+  },
+  customer: {
+    canvas: null,
+    ctx: null,
+    drawing: false,
+    hasInk: false,
+    unlocked: false,
+    lastDataUrl: '',
+    lastX: 0,
+    lastY: 0
   }
- } catch (e) {
-  if (!silent) showToast('Cloud-Fotos konnten nicht geladen werden.', 'error');
- } finally {
-  isLoadingCloudPhotos = false;
- }
-}
-
-function dataUrlToBlob(dataUrl) { 
-const parts = dataUrl.split(','); 
-const mimeMatch = parts[0].match(/:(.*?);/); 
-const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg'; 
-const binary = atob(parts[1]); 
-const len = binary.length; 
-const bytes = new Uint8Array(len); 
-for (let i = 0; i < len; i++) { 
-bytes[i] = binary.charCodeAt(i); 
-} 
-return new Blob([bytes], { type: mime }); 
-} 
-
-function dataUrlToUint8Array(dataUrl) { 
-const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl; 
-const binary = atob(base64); 
-const len = binary.length; 
-const bytes = new Uint8Array(len); 
-for (let i = 0; i < len; i++) { 
-bytes[i] = binary.charCodeAt(i); 
-} 
-return bytes; 
-} 
-
-function getImageDimensionsFromDataUrl(dataUrl) { 
-return new Promise((resolve) => { 
-const img = new Image(); 
-img.onload = () => resolve({ width: img.width || 200, height: img.height || 80 }); 
-img.onerror = () => resolve({ width: 200, height: 80 }); 
-img.src = dataUrl; 
-}); 
-} 
-
-function downloadAllPhotos() { 
-const photos = Array.isArray(currentReport.fotos) ? currentReport.fotos : []; 
-if (photos.length === 0) { 
-showToast('Keine Fotos zum Herunterladen vorhanden.', 'info'); 
-return; 
-} 
-photos.forEach((photo, idx) => { 
-setTimeout(() => {
-const blob = dataUrlToBlob(photo.dataUrl); 
-const url = URL.createObjectURL(blob); 
-const a = document.createElement('a'); 
-a.href = url; 
-a.download = `${currentReport.id || 'Beleg'}_Foto_${idx + 1}.jpg`; 
-document.body.appendChild(a); 
-a.click(); 
-document.body.removeChild(a); 
-setTimeout(() => URL.revokeObjectURL(url), 1000); 
-}, idx * 150);
-}); 
-showToast(`${photos.length} Foto(s) als JPEG heruntergeladen.`, 'success'); 
-} 
-
-
-// ========================================================================= 
-// DIGITALE TOUCH-UNTERSCHRIFTEN (CANVAS ENGINE) 
-// ========================================================================= 
-const signaturePads = {}; 
-const signatureEditMode = { 
-contractor: false, 
-customer: false 
-}; 
-
-function updateSignatureStatusBadges() {
-const signedCount = (currentReport.signatures?.contractor ? 1 : 0) + (currentReport.signatures?.customer ? 1 : 0); 
-const sigStatusEl = document.getElementById('signatures-status-badge'); 
-const navSigEl = document.getElementById('nav-sig-badge'); 
-if (sigStatusEl) { 
-sigStatusEl.textContent = `${signedCount}/2 unterschrieben`; 
-sigStatusEl.className = signedCount === 2 
-? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 shrink-0 no-print' 
-: signedCount === 1 
-? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 shrink-0 no-print' 
-: 'px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0 no-print'; 
-} 
-if (navSigEl) { 
-navSigEl.textContent = `${signedCount}/2`; 
-navSigEl.className = signedCount === 2 
-? 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800' 
-: 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600'; 
-} 
-}
-
-function setSignatureEditMode(role, enabled) { 
-signatureEditMode[role] = Boolean(enabled); 
-const isEnabled = signatureEditMode[role]; 
-
-const btn = document.getElementById(`btn-toggle-sig-${role}`); 
-const box = document.getElementById(`sig-box-${role}`); 
-const canvas = document.getElementById(`sig-canvas-${role}`); 
-const placeholder = document.getElementById(`sig-placeholder-${role}`); 
-const clearBtn = document.getElementById(`btn-clear-sig-${role}`); 
-const placeInput = document.getElementById(`input-sig-place-${role}`); 
-
-if (btn) { 
-btn.className = isEnabled 
-? 'no-print inline-flex items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-brand-600 text-white border-brand-700 hover:bg-brand-700 shadow-sm' 
-: 'no-print inline-flex items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'; 
-btn.innerHTML = isEnabled 
-? '<i data-lucide="pen-tool" class="w-3 h-3"></i><span>Bearbeiten: Ein</span>' 
-: '<i data-lucide="lock" class="w-3 h-3"></i><span>Bearbeiten: Aus</span>'; 
-} 
-
-if (box) { 
-box.className = isEnabled 
-? 'sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-white border-2 border-dashed border-brand-400 ring-2 ring-brand-500/15 overflow-hidden transition-soft' 
-: 'sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft'; 
-} 
-
-if (canvas) { 
-canvas.classList.toggle('sig-locked', !isEnabled); 
-} 
-
-if (placeholder) { 
-const defaultLabel = role === 'contractor' 
-? 'Hier unterschreiben (Auftragnehmer)' 
-: 'Hier unterschreiben (Kunde / Auftraggeber)'; 
-placeholder.textContent = isEnabled ? defaultLabel : 'Zum Unterschreiben „Bearbeiten“ einschalten'; 
-} 
-
-if (clearBtn) { 
-clearBtn.classList.toggle('hidden', !isEnabled); 
-} 
-
-if (placeInput) { 
-placeInput.disabled = !isEnabled; 
-} 
-
-if (signaturePads[role]) { 
-requestAnimationFrame(() => signaturePads[role].renderFromReport()); 
-} 
-
-refreshIcons(); 
-} 
-
-function initSignaturePad(role, canvasId, placeholderId) { 
-const canvas = document.getElementById(canvasId); 
-const placeholder = document.getElementById(placeholderId); 
-if (!canvas) return; 
-
-const ctx = canvas.getContext('2d'); 
-let isDrawing = false; 
-let lastX = 0; 
-let lastY = 0; 
-let hasDrawnStrokes = false;
-
-let lastRenderedWidth = 0; 
-
-const syncPrintSigImage = (dataUrl) => {
-const boxEl = document.getElementById(`sig-box-${role}`);
-const imgEl = document.getElementById(`print-sig-img-${role}`);
-if (!boxEl || !imgEl) return;
-if (dataUrl && dataUrl.includes(',')) {
- imgEl.src = dataUrl;
- boxEl.classList.add('has-print-img');
-} else {
- imgEl.removeAttribute('src');
- boxEl.classList.remove('has-print-img');
-}
 };
 
-const resizeCanvas = (preserveDataUrl = null, forceRedraw = false) => { 
-const rect = canvas.getBoundingClientRect(); 
-if (rect.width === 0 || rect.height === 0) return; 
-const currentWidth = Math.round(rect.width); 
-if (!forceRedraw && lastRenderedWidth === currentWidth && preserveDataUrl === null) { 
-return; 
-} 
-lastRenderedWidth = currentWidth; 
+/* ==========================================================================
+   1. DIGITALE TOUCH-UNTERSCHRIFTEN (CANVAS)
+   ========================================================================== */
+function updateSignatureStatusBadge() {
+  const count = (signaturePads.contractor.hasInk ? 1 : 0) + (signaturePads.customer.hasInk ? 1 : 0);
+  const badge = document.getElementById('signatures-status-badge');
+  const navBadge = document.getElementById('nav-sig-badge');
 
-// Aktuellen Canvas-Inhalt vor dem Löschen durch Größenänderung/Drehung zuverlässig retten
-let existingBackup = '';
-if (preserveDataUrl === null) {
- if (hasDrawnStrokes && canvas.width > 0 && canvas.height > 0) {
-  try { existingBackup = canvas.toDataURL('image/png'); } catch (e) {}
- }
- if (!existingBackup) {
-  existingBackup = currentReport?.signatures?.[role] || '';
- }
- if (!existingBackup && canvas.width > 0 && canvas.height > 0) {
-  try { existingBackup = canvas.toDataURL('image/png'); } catch (e) {}
- }
+  const label = `${count}/2 unterschrieben`;
+  if (badge) {
+    badge.textContent = label;
+    badge.className = count === 2
+      ? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 no-print'
+      : count === 1
+        ? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 shrink-0 no-print'
+        : 'px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0 no-print';
+  }
+  if (navBadge) {
+    navBadge.textContent = `${count}/2`;
+    navBadge.className = count === 2
+      ? 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700'
+      : 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600';
+  }
 }
 
-const dpr = Math.max(window.devicePixelRatio || 1, 2); 
-canvas.width = Math.round(rect.width * dpr); 
-canvas.height = Math.round(rect.height * dpr); 
-ctx.setTransform(1, 0, 0, 1, 0, 0); 
-ctx.scale(dpr, dpr); 
-ctx.lineCap = 'round'; 
-ctx.lineJoin = 'round'; 
-ctx.lineWidth = 2.1; 
-ctx.strokeStyle = '#0f172a'; 
+function syncSignaturePrintMirrors(role) {
+  const pad = signaturePads[role];
+  const imgEl = document.getElementById(`print-sig-img-${role}`);
+  const placeInput = document.getElementById(`input-sig-place-${role}`);
+  const placePrint = document.getElementById(`print-sig-place-${role}`);
 
-const dataToDraw = preserveDataUrl !== null ? preserveDataUrl : existingBackup; 
-syncPrintSigImage(dataToDraw);
+  if (placePrint && placeInput) {
+    placePrint.textContent = placeInput.value.trim();
+  }
 
-if (dataToDraw) { 
-const img = new Image(); 
-img.onload = () => { 
-ctx.clearRect(0, 0, rect.width, rect.height); 
-const scale = Math.min(rect.width / (img.width || rect.width), rect.height / (img.height || rect.height));
-const drawW = (img.width || rect.width) * scale;
-const drawH = (img.height || rect.height) * scale;
-const offsetX = (rect.width - drawW) / 2;
-const offsetY = (rect.height - drawH) / 2;
-ctx.drawImage(img, offsetX, offsetY, drawW, drawH); 
-}; 
-img.src = dataToDraw; 
-if (placeholder) placeholder.classList.add('hidden'); 
-} else { 
-ctx.clearRect(0, 0, rect.width, rect.height); 
-if (placeholder) placeholder.classList.remove('hidden'); 
-} 
-}; 
+  if (imgEl && pad) {
+    if (pad.hasInk && pad.lastDataUrl) {
+      imgEl.src = pad.lastDataUrl;
+      imgEl.classList.remove('hidden');
+    } else {
+      imgEl.removeAttribute('src');
+      imgEl.classList.add('hidden');
+    }
+  }
+}
 
-const getCoords = (e) => { 
-const rect = canvas.getBoundingClientRect(); 
-return { 
-x: e.clientX - rect.left, 
-y: e.clientY - rect.top 
-}; 
-}; 
+function setSignatureEditMode(role, unlocked) {
+  const pad = signaturePads[role];
+  if (!pad) return;
+  pad.unlocked = Boolean(unlocked);
 
-canvas.addEventListener('pointerdown', (e) => { 
-if (!signatureEditMode[role]) return; 
-if (e.button !== 0 && e.pointerType === 'mouse') return; 
-e.preventDefault(); 
-canvas.setPointerCapture(e.pointerId); 
-isDrawing = true; 
-hasDrawnStrokes = true;
-const { x, y } = getCoords(e); 
-lastX = x; 
-lastY = y; 
-if (placeholder) placeholder.classList.add('hidden'); 
-ctx.beginPath(); 
-ctx.moveTo(lastX, lastY); 
-ctx.lineTo(lastX + 0.1, lastY + 0.1); 
-ctx.stroke(); 
-}); 
+  const canvas = document.getElementById(`sig-canvas-${role}`);
+  const box = document.getElementById(`sig-box-${role}`);
+  const toggleBtn = document.getElementById(`btn-toggle-sig-${role}`);
+  const clearBtn = document.getElementById(`btn-clear-sig-${role}`);
+  const placeholder = document.getElementById(`sig-placeholder-${role}`);
+  const placeInput = document.getElementById(`input-sig-place-${role}`);
 
-canvas.addEventListener('pointermove', (e) => { 
-if (!isDrawing) return; 
-e.preventDefault(); 
-const { x, y } = getCoords(e); 
-ctx.beginPath(); 
-ctx.moveTo(lastX, lastY); 
-ctx.lineTo(x, y); 
-ctx.stroke(); 
-lastX = x; 
-lastY = y; 
-}); 
+  if (canvas) {
+    canvas.classList.toggle('sig-locked', !pad.unlocked);
+  }
+  if (placeInput) {
+    placeInput.disabled = !pad.unlocked;
+  }
+  if (box) {
+    box.className = pad.unlocked
+      ? 'sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-white border-2 border-dashed border-brand-400 ring-2 ring-brand-500/15 overflow-hidden transition-soft'
+      : 'sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft';
+  }
+  if (toggleBtn) {
+    toggleBtn.className = pad.unlocked
+      ? 'no-print inline-flex items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-brand-600 text-white border-brand-600 shadow-2xs'
+      : 'no-print inline-flex items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200';
+    toggleBtn.innerHTML = pad.unlocked
+      ? '<i data-lucide="unlock" class="w-3 h-3"></i><span>Bearbeiten: Ein</span>'
+      : '<i data-lucide="lock" class="w-3 h-3"></i><span>Bearbeiten: Aus</span>';
+  }
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !pad.unlocked || !pad.hasInk);
+  }
+  if (placeholder) {
+    placeholder.classList.toggle('hidden', pad.hasInk);
+    placeholder.textContent = pad.unlocked
+      ? 'Hier mit Finger, Stift oder Maus unterschreiben'
+      : 'Zum Unterschreiben „Bearbeiten“ einschalten';
+  }
 
-const finishStroke = () => { 
-if (!isDrawing) return; 
-isDrawing = false; 
-if (!currentReport.signatures) currentReport.signatures = { contractor: '', customer: '' }; 
-const sigUrl = canvas.toDataURL('image/png');
-currentReport.signatures[role] = sigUrl; 
-syncPrintSigImage(sigUrl);
-updateSignatureStatusBadges();
-if (typeof updateArchiveBadge === 'function') updateArchiveBadge();
-saveDraft(); 
-}; 
+  if (window.lucide) lucide.createIcons();
+}
 
-canvas.addEventListener('pointerup', finishStroke); 
-canvas.addEventListener('pointercancel', finishStroke); 
+function resizeSignatureCanvas(role) {
+  const pad = signaturePads[role];
+  if (!pad || !pad.canvas) return;
+  const rect = pad.canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
 
-signaturePads[role] = { 
-clear: () => { 
-const rect = canvas.getBoundingClientRect(); 
-ctx.clearRect(0, 0, rect.width || canvas.width, rect.height || canvas.height); 
-if (!currentReport.signatures) currentReport.signatures = { contractor: '', customer: '' }; 
-hasDrawnStrokes = false;
-currentReport.signatures[role] = ''; 
-syncPrintSigImage('');
-if (placeholder) placeholder.classList.remove('hidden'); 
-updateSignatureStatusBadges();
-if (typeof updateArchiveBadge === 'function') updateArchiveBadge();
-saveDraft(); 
-}, 
-renderFromReport: () => { 
-hasDrawnStrokes = Boolean(currentReport?.signatures?.[role]);
-resizeCanvas(currentReport?.signatures?.[role] || '', true); 
-}, 
-handleViewportResize: () => { 
-resizeCanvas(null, false); 
-} 
-}; 
+  const dpr = Math.max(window.devicePixelRatio || 1, 1);
+  const existingDataUrl = pad.hasInk ? pad.lastDataUrl : '';
 
-resizeCanvas(null, true); 
-} 
+  pad.canvas.width = Math.round(rect.width * dpr);
+  pad.canvas.height = Math.round(rect.height * dpr);
 
-function renderSignatures() { 
-if (!currentReport.signatures) { 
-currentReport.signatures = { 
-contractor: '', 
-customer: '', 
-contractorPlaceDate: buildDefaultSignaturePlaceDate('contractor', currentReport), 
-customerPlaceDate: buildDefaultSignaturePlaceDate('customer', currentReport) 
-}; 
-} 
-if (currentReport.signatures.contractorPlaceDate === undefined) { 
-currentReport.signatures.contractorPlaceDate = buildDefaultSignaturePlaceDate('contractor', currentReport); 
-} 
-if (currentReport.signatures.customerPlaceDate === undefined) { 
-currentReport.signatures.customerPlaceDate = buildDefaultSignaturePlaceDate('customer', currentReport); 
-} 
+  const ctx = pad.canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.scale(dpr, dpr);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.2;
+  pad.ctx = ctx;
 
-const inpContr = document.getElementById('input-sig-place-contractor'); 
-const inpCust = document.getElementById('input-sig-place-customer'); 
-const prtContr = document.getElementById('print-sig-place-contractor'); 
-const prtCust = document.getElementById('print-sig-place-customer'); 
+  if (existingDataUrl) {
+    loadSignatureFromDataUrl(role, existingDataUrl);
+  }
+}
 
-if (inpContr && document.activeElement !== inpContr) { 
-inpContr.value = currentReport.signatures.contractorPlaceDate || ''; 
-} 
-if (inpCust && document.activeElement !== inpCust) { 
-inpCust.value = currentReport.signatures.customerPlaceDate || ''; 
-} 
-if (prtContr) prtContr.textContent = currentReport.signatures.contractorPlaceDate || ''; 
-if (prtCust) prtCust.textContent = currentReport.signatures.customerPlaceDate || ''; 
+function loadSignatureFromDataUrl(role, dataUrl) {
+  const pad = signaturePads[role];
+  if (!pad || !pad.canvas) return;
 
-if (signaturePads.contractor) signaturePads.contractor.renderFromReport(); 
-if (signaturePads.customer) signaturePads.customer.renderFromReport(); 
-setSignatureEditMode('contractor', signatureEditMode.contractor); 
-setSignatureEditMode('customer', signatureEditMode.customer); 
-updateSignatureStatusBadges();
-} 
+  const rect = pad.canvas.getBoundingClientRect();
+  const dpr = Math.max(window.devicePixelRatio || 1, 1);
+  if (rect.width > 0 && rect.height > 0 && (pad.canvas.width === 0 || pad.canvas.height === 0)) {
+    pad.canvas.width = Math.round(rect.width * dpr);
+    pad.canvas.height = Math.round(rect.height * dpr);
+  }
+
+  const ctx = pad.canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+  ctx.scale(dpr, dpr);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.2;
+  pad.ctx = ctx;
+
+  if (!dataUrl) {
+    pad.hasInk = false;
+    pad.lastDataUrl = '';
+    setSignatureEditMode(role, pad.unlocked);
+    updateSignatureStatusBadge();
+    syncSignaturePrintMirrors(role);
+    return;
+  }
+
+  pad.hasInk = true;
+  pad.lastDataUrl = dataUrl;
+  setSignatureEditMode(role, pad.unlocked);
+  updateSignatureStatusBadge();
+  syncSignaturePrintMirrors(role);
+
+  const img = new Image();
+  img.onload = () => {
+    const drawW = rect.width || (pad.canvas.width / dpr);
+    const drawH = rect.height || (pad.canvas.height / dpr);
+    if (drawW > 0 && drawH > 0) {
+      ctx.clearRect(0, 0, drawW, drawH);
+      ctx.drawImage(img, 0, 0, drawW, drawH);
+    }
+  };
+  img.src = dataUrl;
+}
+
+function clearSignaturePad(role) {
+  const pad = signaturePads[role];
+  if (!pad || !pad.canvas) return;
+  const ctx = pad.canvas.getContext('2d');
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, pad.canvas.width, pad.canvas.height);
+  ctx.restore();
+
+  pad.hasInk = false;
+  pad.lastDataUrl = '';
+  setSignatureEditMode(role, pad.unlocked);
+  updateSignatureStatusBadge();
+  syncSignaturePrintMirrors(role);
+  if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+}
+
+function getSignatureDataUrl(role) {
+  const pad = signaturePads[role];
+  if (!pad || !pad.hasInk) return '';
+  return pad.lastDataUrl || '';
+}
+
+function initSignaturePads() {
+  ['contractor', 'customer'].forEach((role) => {
+    const canvas = document.getElementById(`sig-canvas-${role}`);
+    if (!canvas) return;
+
+    const pad = signaturePads[role];
+    pad.canvas = canvas;
+    resizeSignatureCanvas(role);
+
+    const getCoords = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    };
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!pad.unlocked) return;
+      if (canvas.width === 0 || canvas.height === 0) resizeSignatureCanvas(role);
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      const { x, y } = getCoords(e);
+      pad.drawing = true;
+      pad.lastX = x;
+      pad.lastY = y;
+
+      pad.ctx.beginPath();
+      pad.ctx.arc(x, y, 1.1, 0, Math.PI * 2);
+      pad.ctx.fillStyle = '#0f172a';
+      pad.ctx.fill();
+
+      pad.hasInk = true;
+      document.getElementById(`sig-placeholder-${role}`)?.classList.add('hidden');
+      document.getElementById(`btn-clear-sig-${role}`)?.classList.remove('hidden');
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!pad.drawing || !pad.unlocked) return;
+      e.preventDefault();
+      const { x, y } = getCoords(e);
+      pad.ctx.beginPath();
+      pad.ctx.moveTo(pad.lastX, pad.lastY);
+      pad.ctx.lineTo(x, y);
+      pad.ctx.stroke();
+      pad.lastX = x;
+      pad.lastY = y;
+    });
+
+    const finishStroke = () => {
+      if (!pad.drawing) return;
+      pad.drawing = false;
+      try {
+        pad.lastDataUrl = canvas.toDataURL('image/png');
+      } catch (err) {
+        console.warn('Unterschrift konnte nicht serialisiert werden:', err);
+      }
+      updateSignatureStatusBadge();
+      syncSignaturePrintMirrors(role);
+      if (typeof updateSaveStatusBadge === 'function') updateSaveStatusBadge('Ungespeichert', false);
+      if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    };
+
+    canvas.addEventListener('pointerup', finishStroke);
+    canvas.addEventListener('pointercancel', finishStroke);
+
+    document.getElementById(`btn-toggle-sig-${role}`)?.addEventListener('click', () => {
+      setSignatureEditMode(role, !pad.unlocked);
+    });
+
+    document.getElementById(`btn-clear-sig-${role}`)?.addEventListener('click', () => {
+      clearSignaturePad(role);
+    });
+
+    document.getElementById(`input-sig-place-${role}`)?.addEventListener('input', () => {
+      syncSignaturePrintMirrors(role);
+      if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    });
+  });
+
+  window.addEventListener('resize', () => {
+    resizeSignatureCanvas('contractor');
+    resizeSignatureCanvas('customer');
+  });
+}
+
+/* ==========================================================================
+   2. FOTO-DOKUMENTATION (KOMPRIMIERUNG, ZEITSTEMPEL, GPS & LIGHTBOX)
+   ========================================================================== */
+function getCurrentPhotos() {
+  return currentPhotos.map((p) => ({ ...p }));
+}
+
+function getCurrentPositionOptional(timeoutMs = 3500) {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      resolve(null);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({
+        lat: pos.coords.latitude.toFixed(5),
+        lon: pos.coords.longitude.toFixed(5)
+      }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60000 }
+    );
+  });
+}
+
+function compressImageFile(file, options = {}) {
+  const { maxDim = 1400, quality = 0.82, addStamp = false, gpsText = '' } = options;
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Bild konnte nicht dekodiert werden.'));
+      img.onload = () => {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        if (addStamp) {
+          const now = new Date();
+          const dateStr = now.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+          const timeStr = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+          const stampLine = gpsText ? `${dateStr} ${timeStr} Uhr • GPS ${gpsText}` : `${dateStr} ${timeStr} Uhr`;
+
+          const fontSize = Math.max(13, Math.round(w * 0.019));
+          ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+          const textMetrics = ctx.measureText(stampLine);
+          const padX = Math.round(fontSize * 0.7);
+          const padY = Math.round(fontSize * 0.45);
+          const boxW = textMetrics.width + padX * 2;
+          const boxH = fontSize + padY * 2;
+          const margin = Math.round(fontSize * 0.8);
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.fillRect(w - boxW - margin, h - boxH - margin, boxW, boxH);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(stampLine, w - boxW - margin + padX, h - margin - boxH / 2);
+        }
+
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handlePhotoFilesSelected(fileList) {
+  const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+  if (files.length === 0) return;
+
+  const addStamp = Boolean(document.getElementById('toggle-photo-stamp')?.checked);
+  const useGps = Boolean(document.getElementById('toggle-photo-gps')?.checked);
+
+  let gpsText = '';
+  if (addStamp && useGps) {
+    const coords = await getCurrentPositionOptional();
+    if (coords) gpsText = `${coords.lat}, ${coords.lon}`;
+  }
+
+  let added = 0;
+  for (const file of files) {
+    try {
+      const dataUrl = await compressImageFile(file, { addStamp, gpsText });
+      currentPhotos.push({
+        id: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        dataUrl,
+        caption: '',
+        createdAt: new Date().toISOString()
+      });
+      added++;
+    } catch (err) {
+      console.error('Fehler beim Verarbeiten eines Fotos:', err);
+      showToast(`Foto "${file.name}" konnte nicht verarbeitet werden.`, 'error');
+    }
+  }
+
+  if (added > 0) {
+    // Foto-Sektion automatisch aufklappen, falls eingeklappt
+    const body = document.getElementById('photos-collapsible-body');
+    const icon = document.getElementById('photos-chevron-icon');
+    if (body && body.classList.contains('hidden')) {
+      body.classList.remove('hidden');
+      if (icon) icon.setAttribute('data-lucide', 'chevron-up');
+      const states = getSectionStates();
+      states.photos = false;
+      setSectionStates(states);
+    }
+
+    renderPhotosGrid();
+    if (typeof updateSaveStatusBadge === 'function') updateSaveStatusBadge('Ungespeichert', false);
+    if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    showToast(`${added} Foto(s) hinzugefügt.`, 'success');
+  }
+}
+
+function openPhotoLightbox(photo) {
+  const modal = document.getElementById('photo-lightbox-modal');
+  const img = document.getElementById('lightbox-image');
+  const cap = document.getElementById('lightbox-caption');
+  if (!modal || !img) return;
+
+  img.src = photo.dataUrl;
+  if (cap) cap.textContent = photo.caption || 'Baustellen-Dokumentation';
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderPhotosGrid() {
+  const section = document.getElementById('section-photos');
+  const emptyState = document.getElementById('photos-empty-state');
+  const grid = document.getElementById('photos-grid');
+  const badge = document.getElementById('photo-count-badge');
+  const navBadge = document.getElementById('nav-photo-count');
+
+  const validPhotos = (currentPhotos || []).filter((p) => p && p.dataUrl);
+
+  if (section) {
+    section.classList.toggle('has-photos', validPhotos.length > 0);
+  }
+
+  const countText = `${validPhotos.length} Foto${validPhotos.length === 1 ? '' : 's'}`;
+  if (badge) {
+    badge.textContent = countText;
+    badge.className = validPhotos.length > 0
+      ? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200 shrink-0 no-print'
+      : 'px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 shrink-0 no-print';
+  }
+  if (navBadge) {
+    navBadge.textContent = String(validPhotos.length);
+    navBadge.className = validPhotos.length > 0
+      ? 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-brand-50 text-brand-700'
+      : 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600';
+  }
+
+  if (!grid || !emptyState) return;
+
+  if (validPhotos.length === 0) {
+    emptyState.classList.remove('hidden');
+    grid.classList.add('hidden');
+    grid.classList.remove('grid');
+    grid.innerHTML = '';
+    return;
+  }
+
+  emptyState.classList.add('hidden');
+  grid.classList.remove('hidden');
+  grid.classList.add('grid');
+
+  grid.innerHTML = validPhotos.map((photo, index) => `
+    <div class="print-photo-card bg-slate-50 rounded-xl border border-slate-200 overflow-hidden flex flex-col shadow-2xs" data-photo-id="${escapeHtml(photo.id)}">
+      <div class="relative group bg-slate-900/5 aspect-[4/3] overflow-hidden">
+        <img src="${photo.dataUrl}" alt="Foto ${index + 1}" class="w-full h-full object-cover cursor-zoom-in transition-transform duration-200 group-hover:scale-[1.02]" data-photo-zoom="${escapeHtml(photo.id)}" />
+        <span class="no-print absolute top-2 left-2 px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-900/75 text-white">
+          Foto ${index + 1}
+        </span>
+        <button type="button" data-photo-delete="${escapeHtml(photo.id)}" title="Foto entfernen" class="no-print absolute top-2 right-2 p-1.5 rounded-lg bg-white/95 text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 shadow-sm transition-soft">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+      <div class="p-2.5 bg-white border-t border-slate-100 flex-1 flex flex-col">
+        <textarea rows="1" data-photo-caption="${escapeHtml(photo.id)}" placeholder="Bildbeschreibung / Notiz (optional)..." class="auto-grow no-print w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500">${escapeHtml(photo.caption || '')}</textarea>
+        <div class="hidden print-only text-[11px] text-slate-800 leading-snug">
+          <strong>Foto ${index + 1}:</strong> ${escapeHtml(photo.caption || 'Dokumentation')}
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('textarea[data-photo-caption]').forEach((ta) => {
+    if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+    ta.addEventListener('input', () => {
+      if (typeof autoResizeTextarea === 'function') autoResizeTextarea(ta);
+      const target = currentPhotos.find((p) => p.id === ta.dataset.photoCaption);
+      if (target) {
+        target.caption = ta.value;
+        const printMirror = ta.parentElement?.querySelector('.print-only');
+        const idx = currentPhotos.indexOf(target);
+        if (printMirror) {
+          printMirror.innerHTML = `<strong>Foto ${idx + 1}:</strong> ${escapeHtml(target.caption || 'Dokumentation')}`;
+        }
+      }
+      if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+    });
+  });
+
+  grid.querySelectorAll('[data-photo-zoom]').forEach((imgEl) => {
+    imgEl.addEventListener('click', () => {
+      const target = currentPhotos.find((p) => p.id === imgEl.dataset.photoZoom);
+      if (target) openPhotoLightbox(target);
+    });
+  });
+
+  grid.querySelectorAll('[data-photo-delete]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentPhotos = currentPhotos.filter((p) => p.id !== btn.dataset.photoDelete);
+      renderPhotosGrid();
+      if (typeof updateSaveStatusBadge === 'function') updateSaveStatusBadge('Ungespeichert', false);
+      if (typeof scheduleDraftSave === 'function') scheduleDraftSave();
+      showToast('Foto entfernt.', 'info');
+    });
+  });
+
+  if (window.lucide) lucide.createIcons();
+}
+
+function initPhotoHandlers() {
+  const cameraInput = document.getElementById('input-photo-camera');
+  const uploadInput = document.getElementById('input-photo-upload');
+  const stampToggle = document.getElementById('toggle-photo-stamp');
+  const gpsToggle = document.getElementById('toggle-photo-gps');
+
+  if (stampToggle) {
+    stampToggle.checked = getPhotoStampEnabled();
+    stampToggle.addEventListener('change', () => setPhotoStampEnabled(stampToggle.checked));
+  }
+  if (gpsToggle) {
+    gpsToggle.checked = getPhotoGpsEnabled();
+    gpsToggle.addEventListener('change', () => setPhotoGpsEnabled(gpsToggle.checked));
+  }
+
+  document.getElementById('btn-take-photo')?.addEventListener('click', () => cameraInput?.click());
+  document.getElementById('btn-take-photo-quick')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cameraInput?.click();
+  });
+  document.getElementById('btn-add-photo')?.addEventListener('click', () => uploadInput?.click());
+
+  cameraInput?.addEventListener('change', async (e) => {
+    await handlePhotoFilesSelected(e.target.files);
+    e.target.value = '';
+  });
+
+  uploadInput?.addEventListener('change', async (e) => {
+    await handlePhotoFilesSelected(e.target.files);
+    e.target.value = '';
+  });
+
+  const lightbox = document.getElementById('photo-lightbox-modal');
+  document.getElementById('close-lightbox-btn')?.addEventListener('click', () => {
+    lightbox?.classList.add('hidden');
+    lightbox?.classList.remove('flex');
+  });
+  lightbox?.addEventListener('click', (e) => {
+    if (e.target === lightbox) {
+      lightbox.classList.add('hidden');
+      lightbox.classList.remove('flex');
+    }
+  });
+}
