@@ -34,18 +34,20 @@ const PHOTO_TAGS = [
 { value: 'Vorher', label: 'Zustand: Vorher', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300' }, 
 { value: 'Nachher', label: 'Zustand: Nachher', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300' }, 
 { value: 'Mangel', label: 'Mangel', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' }, 
-{ value: 'Analyse', label: 'Analyse, Kontrolle', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300' }, 
-
+{ value: 'Analyse', label: 'Analyse, Kontrolle', badgeClass: 'bg-purple-100 text-purple-800 border-purple-300' }, 
 { value: 'Material', label: 'Material', badgeClass: 'bg-blue-100 text-blue-800 border-blue-300' } 
 ]; 
 
+const isDesktopViewport = typeof window !== 'undefined' && window.innerWidth >= 1024;
+const isSmallMobileViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+
 let uiPrefs = { 
-viewMode: window.innerWidth >= 1024 ? 'table' : 'cards', 
+viewMode: isDesktopViewport ? 'table' : 'cards', 
 roundTo15: false, 
 showPrices: false, 
 wordTimeMode: 'full', 
 headerCollapsed: false, 
-quickChipsCollapsed: window.innerWidth < 640, 
+quickChipsCollapsed: isSmallMobileViewport, 
 signaturesCollapsed: false, 
 photosCollapsed: false, 
 photoStamp: true, 
@@ -82,7 +84,7 @@ const QUALIFICATION_LEVELS = [
 ]; 
 
 const DEFAULT_BILLING_DATA = { 
-hourlyRate: 68.00, 
+hourlyRate: 50.00, 
 rates: { 
 meister: 60.00, 
 geselle: 50.00, 
@@ -100,33 +102,44 @@ return QUALIFICATION_LEVELS.find((q) => q.key === qualKey) || QUALIFICATION_LEVE
 
 function getQualificationRate(qualKey, report = currentReport) { 
 const defBill = masterData.billing || DEFAULT_BILLING_DATA; 
-const rates = defBill.rates || DEFAULT_BILLING_DATA.rates; 
+const masterRates = defBill.rates || DEFAULT_BILLING_DATA.rates; 
+const reportRates = (report?.billing?.rates && typeof report.billing.rates === 'object') ? report.billing.rates : null;
 const key = (qualKey === 'meister' || qualKey === 'geselle' || qualKey === 'azubi' || qualKey === 'pauschale') ? qualKey : 'geselle'; 
-const fallbackGeselle = Number(rates.geselle ?? defBill.hourlyRate ?? 68); 
+const fallbackGeselle = Number(masterRates.geselle ?? defBill.hourlyRate ?? DEFAULT_BILLING_DATA.rates.geselle); 
+
+// 1. Belegspezifischer Satz für diese Qualifikation hat Vorrang
+if (reportRates && reportRates[key] !== undefined && reportRates[key] !== '' && !isNaN(Number(reportRates[key]))) {
+return Number(reportRates[key]);
+}
 
 if (key === 'pauschale') { 
-if (rates.pauschale !== undefined && rates.pauschale !== '' && !isNaN(Number(rates.pauschale))) { 
-return Number(rates.pauschale); 
+if (masterRates.pauschale !== undefined && masterRates.pauschale !== '' && !isNaN(Number(masterRates.pauschale))) { 
+return Number(masterRates.pauschale); 
 } 
 return Number(DEFAULT_BILLING_DATA.rates.pauschale ?? 25); 
 } 
 
+// 2. Kundenspezifischer Stundensatz (report.billing.hourlyRate) greift für Geselle
 if (key === 'geselle') { 
 const customRate = report?.billing?.hourlyRate; 
-if (customRate !== undefined && customRate !== '' && !isNaN(Number(customRate)) && Number(customRate) !== fallbackGeselle) { 
+if (customRate !== undefined && customRate !== '' && !isNaN(Number(customRate))) { 
 return Number(customRate); 
 } 
 } 
 
-if (rates[key] !== undefined && rates[key] !== '' && !isNaN(Number(rates[key]))) { 
-return Number(rates[key]); 
+// 3. Stammdaten-Satz der Qualifikation
+if (masterRates[key] !== undefined && masterRates[key] !== '' && !isNaN(Number(masterRates[key]))) { 
+return Number(masterRates[key]); 
 } 
 return fallbackGeselle; 
 } 
 
 let masterData = { 
 company: { ...DEFAULT_COMPANY_DATA }, 
-billing: { ...DEFAULT_BILLING_DATA }, 
+billing: { 
+...DEFAULT_BILLING_DATA,
+rates: { ...DEFAULT_BILLING_DATA.rates }
+}, 
 customers: [], 
 projects: [], 
 numbering: { 
@@ -161,4 +174,3 @@ const elHeaderDocIdBadge = document.getElementById('header-doc-id-badge');
 const elViewTableWrapper = document.getElementById('view-table-wrapper'); 
 const elViewCardsWrapper = document.getElementById('view-cards-wrapper'); 
 const elTableBody = document.getElementById('positions-table-body'); 
-

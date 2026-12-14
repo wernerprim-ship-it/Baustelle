@@ -34,14 +34,38 @@ const mm = String(dateObj.getMinutes()).padStart(2, '0');
 return `${d}.${m}.${y} ${hh}:${mm}`; 
 } 
 
-function compressImageFile(file, maxSize = 640, quality = 0.55, stampText = '') { 
-return new Promise((resolve, reject) => { 
-const objectUrl = URL.createObjectURL(file);
-const img = new Image(); 
-img.onload = () => { 
+async function compressImageFile(file, maxSize = 640, quality = 0.55, stampText = '') { 
+let source = null;
+let objectUrl = null;
+let rawW = 640;
+let rawH = 480;
+
+if (typeof createImageBitmap === 'function') {
 try {
-let width = img.naturalWidth || img.width || 640; 
-let height = img.naturalHeight || img.height || 480; 
+const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+source = bitmap;
+rawW = bitmap.width || 640;
+rawH = bitmap.height || 480;
+} catch (e) {
+source = null;
+}
+}
+
+if (!source) {
+objectUrl = URL.createObjectURL(file);
+source = await new Promise((resolve, reject) => {
+const img = new Image();
+img.onload = () => resolve(img);
+img.onerror = (err) => reject(err);
+img.src = objectUrl;
+});
+rawW = source.naturalWidth || source.width || 640;
+rawH = source.naturalHeight || source.height || 480;
+}
+
+try {
+let width = rawW;
+let height = rawH;
 
 if (width >= height && width > maxSize) { 
 height = Math.round((height * maxSize) / width); 
@@ -57,7 +81,7 @@ canvas.height = height;
 const ctx = canvas.getContext('2d'); 
 ctx.fillStyle = '#ffffff'; 
 ctx.fillRect(0, 0, width, height); 
-ctx.drawImage(img, 0, 0, width, height); 
+ctx.drawImage(source, 0, 0, width, height); 
 
 if (stampText) { 
 const fontSize = Math.max(12, Math.round(width * 0.022)); 
@@ -86,21 +110,17 @@ ctx.fillText(stampText, boxX + padX, boxY + boxH / 2);
 } 
 
 const compressedDataUrl = canvas.toDataURL('image/jpeg', quality); 
-canvas.width = 0;
-canvas.height = 0;
-URL.revokeObjectURL(objectUrl);
-resolve({ dataUrl: compressedDataUrl, width, height }); 
-} catch (err) {
-URL.revokeObjectURL(objectUrl);
-reject(err);
+canvas.width = 0; 
+canvas.height = 0; 
+return { dataUrl: compressedDataUrl, width, height }; 
+} finally {
+if (source && typeof source.close === 'function') {
+try { source.close(); } catch (e) {}
 }
-}; 
-img.onerror = (err) => {
+if (objectUrl) {
 URL.revokeObjectURL(objectUrl);
-reject(err); 
-};
-img.src = objectUrl; 
-}); 
+}
+}
 } 
 
 function getPhotoTagBadgeHtml(tagValue, extraClasses = '') { 
@@ -229,23 +249,29 @@ refreshIcons();
 requestAnimationFrame(() => autoResizeAllFields(gridEl)); 
 } 
 
+let isLoadingCloudPhotos = false;
 
 async function reloadCurrentReportPhotosFromCloud(silent = false) {
- if (!currentReport?.id || !window.StundenzettelCloud?.fetchReportPhotos) return;
+ const targetReportId = currentReport?.id;
+ if (!targetReportId || !window.StundenzettelCloud?.fetchReportPhotos || isLoadingCloudPhotos) return;
+
+ isLoadingCloudPhotos = true;
  if (!silent) showToast('Lade Fotos aus der Cloud...', 'info');
  try {
-  const cloudPhotos = await window.StundenzettelCloud.fetchReportPhotos(currentReport.id);
+  const cloudPhotos = await window.StundenzettelCloud.fetchReportPhotos(targetReportId);
   if (Array.isArray(cloudPhotos) && cloudPhotos.length > 0) {
-   currentReport.fotos = cloudPhotos;
-   currentReport.cloudPhotoCount = cloudPhotos.length;
-   const idx = savedReports.findIndex((r) => r.id === currentReport.id);
+   const idx = savedReports.findIndex((r) => r.id === targetReportId);
    if (idx >= 0) {
     savedReports[idx].fotos = cloudPhotos;
     savedReports[idx].cloudPhotoCount = cloudPhotos.length;
     await idbStore.set(STORAGE_KEY_REPORTS, savedReports);
    }
-   await saveDraft();
-   renderPhotos();
+   if (currentReport?.id === targetReportId) {
+    currentReport.fotos = cloudPhotos;
+    currentReport.cloudPhotoCount = cloudPhotos.length;
+    await saveDraft();
+    renderPhotos();
+   }
    await updateStorageQuotaUI();
    if (!silent) showToast(`${cloudPhotos.length} Foto(s) aus der Cloud geladen.`, 'success');
   } else if (!silent) {
@@ -253,6 +279,8 @@ async function reloadCurrentReportPhotosFromCloud(silent = false) {
   }
  } catch (e) {
   if (!silent) showToast('Cloud-Fotos konnten nicht geladen werden.', 'error');
+ } finally {
+  isLoadingCloudPhotos = false;
  }
 }
 
@@ -296,6 +324,7 @@ showToast('Keine Fotos zum Herunterladen vorhanden.', 'info');
 return; 
 } 
 photos.forEach((photo, idx) => { 
+setTimeout(() => {
 const blob = dataUrlToBlob(photo.dataUrl); 
 const url = URL.createObjectURL(blob); 
 const a = document.createElement('a'); 
@@ -305,6 +334,7 @@ document.body.appendChild(a);
 a.click(); 
 document.body.removeChild(a); 
 setTimeout(() => URL.revokeObjectURL(url), 1000); 
+}, idx * 150);
 }); 
 showToast(`${photos.length} Foto(s) als JPEG heruntergeladen.`, 'success'); 
 } 
@@ -318,6 +348,26 @@ const signatureEditMode = {
 contractor: false, 
 customer: false 
 }; 
+
+function updateSignatureStatusBadges() {
+const signedCount = (currentReport.signatures?.contractor ? 1 : 0) + (currentReport.signatures?.customer ? 1 : 0); 
+const sigStatusEl = document.getElementById('signatures-status-badge'); 
+const navSigEl = document.getElementById('nav-sig-badge'); 
+if (sigStatusEl) { 
+sigStatusEl.textContent = `${signedCount}/2 unterschrieben`; 
+sigStatusEl.className = signedCount === 2 
+? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 shrink-0 no-print' 
+: signedCount === 1 
+? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 shrink-0 no-print' 
+: 'px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0 no-print'; 
+} 
+if (navSigEl) { 
+navSigEl.textContent = `${signedCount}/2`; 
+navSigEl.className = signedCount === 2 
+? 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800' 
+: 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600'; 
+} 
+}
 
 function setSignatureEditMode(role, enabled) { 
 signatureEditMode[role] = Boolean(enabled); 
@@ -437,7 +487,12 @@ if (dataToDraw) {
 const img = new Image(); 
 img.onload = () => { 
 ctx.clearRect(0, 0, rect.width, rect.height); 
-ctx.drawImage(img, 0, 0, rect.width, rect.height); 
+const scale = Math.min(rect.width / (img.width || rect.width), rect.height / (img.height || rect.height));
+const drawW = (img.width || rect.width) * scale;
+const drawH = (img.height || rect.height) * scale;
+const offsetX = (rect.width - drawW) / 2;
+const offsetY = (rect.height - drawH) / 2;
+ctx.drawImage(img, offsetX, offsetY, drawW, drawH); 
 }; 
 img.src = dataToDraw; 
 if (placeholder) placeholder.classList.add('hidden'); 
@@ -491,6 +546,8 @@ if (!currentReport.signatures) currentReport.signatures = { contractor: '', cust
 const sigUrl = canvas.toDataURL('image/png');
 currentReport.signatures[role] = sigUrl; 
 syncPrintSigImage(sigUrl);
+updateSignatureStatusBadges();
+if (typeof updateArchiveBadge === 'function') updateArchiveBadge();
 saveDraft(); 
 }; 
 
@@ -506,6 +563,8 @@ hasDrawnStrokes = false;
 currentReport.signatures[role] = ''; 
 syncPrintSigImage('');
 if (placeholder) placeholder.classList.remove('hidden'); 
+updateSignatureStatusBadges();
+if (typeof updateArchiveBadge === 'function') updateArchiveBadge();
 saveDraft(); 
 }, 
 renderFromReport: () => { 
@@ -554,23 +613,5 @@ if (signaturePads.contractor) signaturePads.contractor.renderFromReport();
 if (signaturePads.customer) signaturePads.customer.renderFromReport(); 
 setSignatureEditMode('contractor', signatureEditMode.contractor); 
 setSignatureEditMode('customer', signatureEditMode.customer); 
-
-const signedCount = (currentReport.signatures?.contractor ? 1 : 0) + (currentReport.signatures?.customer ? 1 : 0); 
-const sigStatusEl = document.getElementById('signatures-status-badge'); 
-const navSigEl = document.getElementById('nav-sig-badge'); 
-if (sigStatusEl) { 
-sigStatusEl.textContent = `${signedCount}/2 unterschrieben`; 
-sigStatusEl.className = signedCount === 2 
-? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 shrink-0 no-print' 
-: signedCount === 1 
-? 'px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 shrink-0 no-print' 
-: 'px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 shrink-0 no-print'; 
+updateSignatureStatusBadges();
 } 
-if (navSigEl) { 
-navSigEl.textContent = `${signedCount}/2`; 
-navSigEl.className = signedCount === 2 
-? 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800' 
-: 'px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-slate-100 text-slate-600'; 
-} 
-} 
-

@@ -19,7 +19,10 @@ const idbStore = {
  }
  };
  req.onsuccess = () => resolve(req.result);
- req.onerror = () => reject(req.error);
+ req.onerror = () => {
+ this._dbPromise = null;
+ reject(req.error);
+ };
  });
  return this._dbPromise;
  },
@@ -45,6 +48,31 @@ const idbStore = {
  }
 };
 
+function mergeMasterDataFromRaw(parsed) {
+ const raw = (parsed && typeof parsed === 'object') ? parsed : {};
+ return {
+ company: {
+ ...DEFAULT_COMPANY_DATA,
+ ...(raw.company || {})
+ },
+ billing: {
+ ...DEFAULT_BILLING_DATA,
+ ...(raw.billing || {}),
+ rates: {
+ ...DEFAULT_BILLING_DATA.rates,
+ ...(raw.billing?.rates || (raw.billing?.hourlyRate !== undefined ? { geselle: Number(raw.billing.hourlyRate) } : {}))
+ }
+ },
+ customers: Array.isArray(raw.customers) ? raw.customers : [],
+ projects: Array.isArray(raw.projects) ? raw.projects : [],
+ numbering: {
+ prefix: raw.numbering?.prefix ?? `${new Date().getFullYear()}-`,
+ nextNumber: Math.max(1, parseInt(raw.numbering?.nextNumber, 10) || 1),
+ padLength: Math.max(1, parseInt(raw.numbering?.padLength, 10) || 3)
+ }
+ };
+}
+
 async function loadAllStorage() {
  try {
  const rawPrefs = localStorage.getItem(STORAGE_KEY_PREFS);
@@ -57,28 +85,7 @@ async function loadAllStorage() {
  try {
  const rawMd = localStorage.getItem(STORAGE_KEY_MASTERDATA);
  if (rawMd) {
- const parsed = JSON.parse(rawMd);
- masterData = {
- company: {
- ...DEFAULT_COMPANY_DATA,
- ...(parsed.company || {})
- },
- billing: {
- ...DEFAULT_BILLING_DATA,
- ...(parsed.billing || {}),
- rates: {
- ...DEFAULT_BILLING_DATA.rates,
- ...(parsed.billing?.rates || (parsed.billing?.hourlyRate !== undefined ? { geselle: Number(parsed.billing.hourlyRate) } : {}))
- }
- },
- customers: Array.isArray(parsed.customers) ? parsed.customers : [],
- projects: Array.isArray(parsed.projects) ? parsed.projects : [],
- numbering: {
- prefix: parsed.numbering?.prefix ?? `${new Date().getFullYear()}-`,
- nextNumber: parsed.numbering?.nextNumber ?? 1,
- padLength: parsed.numbering?.padLength ?? 3
- }
- };
+ masterData = mergeMasterDataFromRaw(JSON.parse(rawMd));
  }
  } catch (e) {}
 
@@ -155,19 +162,34 @@ window.StundenzettelCloud.pushMasterData(masterData, savedTerms);
 
 let activeHistoryFilter = 'all'; 
 
+function canonicalJson(val) {
+ if (val === null || typeof val !== 'object') {
+ return JSON.stringify(val);
+ }
+ if (Array.isArray(val)) {
+ return '[' + val.map((item) => canonicalJson(item)).join(',') + ']';
+ }
+ const keys = Object.keys(val).sort();
+ return '{' + keys
+ .filter((k) => val[k] !== undefined)
+ .map((k) => JSON.stringify(k) + ':' + canonicalJson(val[k]))
+ .join(',') + '}';
+}
+
 function isReportDirtyComparedToSaved(report) { 
 const saved = savedReports.find((r) => r.id === report.id); 
 if (!saved) return false; 
 const stripMeta = (obj) => { 
 const copy = JSON.parse(JSON.stringify(obj)); 
 delete copy.updatedAt; 
-return JSON.stringify(copy); 
+return canonicalJson(copy); 
 }; 
 return stripMeta(report) !== stripMeta(saved); 
 } 
 
 let draftSaveQueue = Promise.resolve(true);
 let hasPendingDraftWrite = false;
+let lastQuotaCheckTs = 0;
 
 function saveDraft() {
  hasPendingDraftWrite = true;
@@ -182,7 +204,11 @@ function saveDraft() {
  try {
  await idbStore.set(STORAGE_KEY_DRAFT, snapshotToPersist);
  hasPendingDraftWrite = false;
+ const now = Date.now();
+ if (now - lastQuotaCheckTs > 3000) {
+ lastQuotaCheckTs = now;
  updateStorageQuotaUI();
+ }
  updateArchiveBadge();
  return true;
  } catch (e) {
@@ -311,7 +337,7 @@ a.download = filename;
 document.body.appendChild(a); 
 a.click(); 
 document.body.removeChild(a); 
-URL.revokeObjectURL(url); 
+setTimeout(() => URL.revokeObjectURL(url), 1000); 
 
 const nowIso = new Date().toISOString(); 
 try { localStorage.setItem(STORAGE_KEY_LAST_BACKUP, nowIso); } catch (e) {} 
@@ -341,10 +367,11 @@ try {
  const idbFotos = Array.isArray(r.fotos) ? r.fotos : [];
  const memFotos = Array.isArray(localMatch?.fotos) ? localMatch.fotos : [];
  const bestFotos = idbFotos.length >= memFotos.length ? idbFotos : memFotos;
+ const syncedCount = bestFotos.filter((p) => p && p.cloudSynced).length;
  return {
  ...r,
  fotos: bestFotos,
- cloudPhotoCount: bestFotos.length > 0 ? bestFotos.length : Number(r.cloudPhotoCount || 0)
+ cloudPhotoCount: bestFotos.length > 0 ? syncedCount : Number(r.cloudPhotoCount || 0)
  };
  });
  }
@@ -386,27 +413,7 @@ confirmColor: 'rose'
 if (!ok) return; 
 
 if (data.masterData) { 
-masterData = { 
-company: { 
-...DEFAULT_COMPANY_DATA, 
-...(data.masterData.company || {}) 
-}, 
-billing: { 
-...DEFAULT_BILLING_DATA, 
-...(data.masterData.billing || {}), 
-rates: { 
-...DEFAULT_BILLING_DATA.rates, 
-...(data.masterData.billing?.rates || (data.masterData.billing?.hourlyRate !== undefined ? { geselle: Number(data.masterData.billing.hourlyRate) } : {})) 
-} 
-}, 
-customers: Array.isArray(data.masterData.customers) ? data.masterData.customers : [], 
-projects: Array.isArray(data.masterData.projects) ? data.masterData.projects : [], 
-numbering: { 
-prefix: data.masterData.numbering?.prefix ?? `${new Date().getFullYear()}-`, 
-nextNumber: data.masterData.numbering?.nextNumber ?? 1, 
-padLength: data.masterData.numbering?.padLength ?? 3 
-} 
-}; 
+masterData = mergeMasterDataFromRaw(data.masterData); 
 } 
 if (data.savedTerms) { 
 savedTerms = { 
@@ -418,12 +425,11 @@ materialien: Array.isArray(data.savedTerms.materialien) ? data.savedTerms.materi
 } 
 if (Array.isArray(data.savedReports)) { 
 savedReports = data.savedReports.map((r) => {
-const fList = Array.isArray(r.fotos) ? r.fotos : [];
-return { 
-...r, 
-fotos: fList,
-cloudPhotoCount: fList.length > 0 ? fList.length : Number(r.cloudPhotoCount || 0)
-};
+const normalized = normalizeReport(r);
+const fList = Array.isArray(normalized.fotos) ? normalized.fotos : [];
+const syncedCount = fList.filter((p) => p && p.cloudSynced).length;
+normalized.cloudPhotoCount = fList.length > 0 ? syncedCount : Number(r.cloudPhotoCount || 0);
+return normalized;
 }); 
 try {
  await idbStore.set(STORAGE_KEY_REPORTS, savedReports);
@@ -492,22 +498,22 @@ savedTerms[key] = Array.from(new Set([...savedTerms[key], ...data.savedTerms[key
 if (Array.isArray(data.savedReports)) { 
 data.savedReports.forEach((impRep) => { 
 if (!impRep?.id) return; 
-const impFotos = Array.isArray(impRep.fotos) ? impRep.fotos : [];
-const idx = savedReports.findIndex((r) => r.id === impRep.id); 
+const normalizedImp = normalizeReport(impRep);
+const impFotos = Array.isArray(normalizedImp.fotos) ? normalizedImp.fotos : [];
+const syncedCount = impFotos.filter((p) => p && p.cloudSynced).length;
+normalizedImp.cloudPhotoCount = impFotos.length > 0 ? syncedCount : Number(impRep.cloudPhotoCount || 0);
+
+const idx = savedReports.findIndex((r) => r.id === normalizedImp.id); 
 if (idx === -1) { 
-savedReports.push({ 
-...impRep, 
-fotos: impFotos,
-cloudPhotoCount: impFotos.length > 0 ? impFotos.length : Number(impRep.cloudPhotoCount || 0)
-}); 
+savedReports.push(normalizedImp); 
 } else {
 const localFotos = Array.isArray(savedReports[idx].fotos) ? savedReports[idx].fotos : [];
 if (localFotos.length === 0 && impFotos.length > 0) {
  savedReports[idx] = {
  ...savedReports[idx],
- ...impRep,
+ ...normalizedImp,
  fotos: impFotos,
- cloudPhotoCount: impFotos.length
+ cloudPhotoCount: normalizedImp.cloudPhotoCount
  };
 }
 }
@@ -537,4 +543,3 @@ mode === 'replace'
 showToast('Fehler beim Lesen der Sicherungsdatei.', 'error'); 
 } 
 } 
-
