@@ -1,7 +1,7 @@
 'use strict';
 
 // =========================================================================
-// AUSGABE-CENTER: WORD (.DOCX), EXCEL (.XLSX), CSV & TEILEN
+// AUSGABE-CENTER: WORD (.DOCX), EXCEL (.XLSX) & TEILEN
 // =========================================================================
 // ========================================================================= 
 // ECHTER WORD-EXPORT (.DOCX) INKL. BRIEFKOPF, TABELLE, UNTERSCHRIFTEN & FOTOS 
@@ -33,8 +33,79 @@ resolve('');
 }); 
 } 
 
+
+async function ensureCloudPhotosLoadedForExport() {
+ if (
+  (!Array.isArray(currentReport.fotos) || currentReport.fotos.length === 0) &&
+  Number(currentReport.cloudPhotoCount || 0) > 0 &&
+  typeof reloadCurrentReportPhotosFromCloud === 'function'
+ ) {
+  try {
+   await reloadCurrentReportPhotosFromCloud(true);
+  } catch (e) {}
+ }
+}
+
+function isValidRasterDataUrl(url) {
+ return typeof url === 'string' && /^data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=\r\n]+$/.test(url.trim()) && url.split(',')[1].length > 20;
+}
+
+async function normalizePhotoForOfficeEmbed(photo) {
+ if (!photo || !isValidRasterDataUrl(photo.dataUrl)) return null;
+ const dataUrl = photo.dataUrl.trim();
+ let width = Number(photo.width) || 0;
+ let height = Number(photo.height) || 0;
+
+ if ((!width || !height) && typeof getImageDimensionsFromDataUrl === 'function') {
+  try {
+   const dims = await getImageDimensionsFromDataUrl(dataUrl);
+   width = Number(dims?.width) || 0;
+   height = Number(dims?.height) || 0;
+  } catch (e) {}
+ }
+ if (!width || !height) {
+  width = 800;
+  height = 600;
+ }
+
+ const mimeMatch = dataUrl.match(/^data:image\/([a-zA-Z0-9.+-]+);base64,/i);
+ const rawSub = mimeMatch ? mimeMatch[1].toLowerCase() : '';
+ if (rawSub === 'png') {
+  return { dataUrl, extension: 'png', mimeType: 'image/png', width, height };
+ }
+ if (rawSub === 'jpeg' || rawSub === 'jpg') {
+  return { dataUrl, extension: 'jpeg', mimeType: 'image/jpeg', width, height };
+ }
+
+ // WebP, GIF, BMP etc. über Canvas nach JPEG konvertieren (für Word & ExcelJS)
+ return new Promise((resolve) => {
+  try {
+   const img = new Image();
+   img.onload = () => {
+    const w = img.naturalWidth || width || 800;
+    const h = img.naturalHeight || height || 600;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const jpegUrl = canvas.toDataURL('image/jpeg', 0.9);
+    resolve({ dataUrl: jpegUrl, extension: 'jpeg', mimeType: 'image/jpeg', width: w, height: h });
+   };
+   img.onerror = () => resolve(null);
+   img.src = dataUrl;
+  } catch (e) {
+   resolve(null);
+  }
+ });
+}
+
 async function createWordBufferAndFilename(timeMode = uiPrefs.wordTimeMode || 'full') { 
 if (typeof window.docx === 'undefined') return null; 
+await ensureCloudPhotosLoadedForExport();
+
 
 const { 
 Document, 
@@ -423,7 +494,8 @@ children: [new TextRun({ text: label.toUpperCase(), bold: true, size: 15, color:
 ]; 
 
 let totalNetMinutes = 0; 
-currentReport.positionen.forEach((pos, idx) => { 
+const wordPositionen = Array.isArray(currentReport.positionen) ? currentReport.positionen : [];
+wordPositionen.forEach((pos, idx) => { 
 const isPauschalePos = pos.qualifikation === 'pauschale'; 
 const net = isPauschalePos ? null : calculateNetMinutes(pos); 
 if (!isPauschalePos && net !== null && net > 0) totalNetMinutes += net; 
@@ -538,7 +610,7 @@ columnSpan: leftSpan,
 shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft }, 
 margins: { top: 90, bottom: 90, left: 80, right: 80 }, 
 children: makeTextLines( 
-isFullMode ? `GESAMT (${currentReport.positionen.length} Positionen)` : `GESAMT (${currentReport.positionen.length})`, 
+isFullMode ? `GESAMT (${wordPositionen.length} Positionen)` : `GESAMT (${wordPositionen.length})`, 
 { bold: true, size: 18, color: PALETTE.primary, alignment: AlignmentType.RIGHT } 
 ) 
 }), 
@@ -567,7 +639,7 @@ columnSpan: colWidths.length,
 shading: { type: ShadingType.CLEAR, fill: PALETTE.primarySoft }, 
 margins: { top: 90, bottom: 90, left: 100, right: 100 }, 
 children: makeTextLines( 
-`Leistungsnachweis über ${currentReport.positionen.length} ${currentReport.positionen.length === 1 ? 'Position' : 'Positionen'}`, 
+`Leistungsnachweis über ${wordPositionen.length} ${wordPositionen.length === 1 ? 'Position' : 'Positionen'}`, 
 { bold: true, size: 18, color: PALETTE.primary } 
 ) 
 }) 
@@ -824,9 +896,11 @@ children: makeTextLines('FOTO-NACHWEIS', { bold: true, size: 15, color: 'FFFFFF'
 }) 
 ]; 
 
-photos.forEach((photo, idx) => { 
-const origW = photo.width || 800; 
-const origH = photo.height || 600; 
+for (let idx = 0; idx < photos.length; idx++) { 
+const photo = photos[idx];
+const normPhoto = await normalizePhotoForOfficeEmbed(photo);
+const origW = normPhoto ? normPhoto.width : (photo.width || 800); 
+const origH = normPhoto ? normPhoto.height : (photo.height || 600); 
 const targetW = 315; 
 const targetH = Math.round((origH * targetW) / origW); 
 
@@ -855,7 +929,7 @@ children: [new TextRun({ text: metaParts.join('\n'), size: 15, color: PALETTE.mu
 
 let imgPara; 
 try { 
-if (!isValidImageDataUrl(photo.dataUrl)) throw new Error('Ungültige Bilddaten');
+if (!normPhoto || !isValidImageDataUrl(normPhoto.dataUrl)) throw new Error('Ungültige Bilddaten');
 const maxPhotoH = 260;
 let finalW = targetW;
 let finalH = targetH;
@@ -868,7 +942,7 @@ alignment: AlignmentType.CENTER,
 keepLines: true,
 children: [ 
 new ImageRun({ 
-data: dataUrlToUint8Array(photo.dataUrl), 
+data: dataUrlToUint8Array(normPhoto.dataUrl), 
 transformation: { width: finalW, height: finalH } 
 }) 
 ] 
@@ -894,7 +968,7 @@ children: [imgPara]
 }) 
 ] 
 })); 
-}); 
+} 
 
 docChildren.push(new Table({ 
 width: { size: PAGE_CONTENT_DXA, type: WidthType.DXA }, 
@@ -985,6 +1059,7 @@ document.getElementById('hub-doc-subtitle').textContent =
 
 let totalMins = 0; 
 (currentReport.positionen || []).forEach((p) => { 
+if (p.qualifikation === 'pauschale') return;
 const m = calculateNetMinutes(p); 
 if (m !== null && m > 0) totalMins += m; 
 }); 
@@ -1095,10 +1170,11 @@ showToast('Fehler beim Erstellen der Word-Datei.', 'error');
 } 
 
 // ========================================================================= 
-// EXCEL-EXPORT (.XLSX) & CSV-EXPORT (.CSV) 
+// EXCEL-EXPORT (.XLSX) 
 // ========================================================================= 
 async function createExcelBufferAndFilename() { 
 if (typeof window.ExcelJS === 'undefined') return null; 
+await ensureCloudPhotosLoadedForExport(); 
 
 const workbook = new window.ExcelJS.Workbook(); 
 const comp = masterData.company || DEFAULT_COMPANY_DATA; 
@@ -1280,18 +1356,27 @@ curRow += 2;
 
 // Optionale Abrechnung / Preise 
 if (uiPrefs.showPrices) { 
+const qualLaborLines = Object.values(bill.byQualification || {})
+.filter((q) => q.isFlat ? q.count > 0 : q.minutes > 0)
+.map((q) => q.isFlat
+? [`Pauschale (${q.count}× ${formatEuro(q.rate)}):`, q.laborNet, 'normal']
+: [`Arbeitszeit ${q.label} (${q.decHours.toFixed(2).replace('.', ',')} Std. × ${formatEuro(q.rate)}/Std.):`, q.laborNet, 'normal']
+);
+if (qualLaborLines.length === 0) {
+qualLaborLines.push(['Arbeitslohn (netto):', bill.laborNet, 'normal']);
+}
 const priceLines = [ 
-['Arbeitslohn (netto):', bill.laborNet], 
-['Anfahrt / Fahrtkosten (netto):', bill.travelCost], 
-['Materialpauschale / -kosten (netto):', bill.materialCost], 
-['Zwischensumme Netto:', bill.totalNet], 
-[`zzgl. ${bill.vatRate} % MwSt.:`, bill.vatAmount], 
-['GESAMTBETRAG BRUTTO:', bill.totalGross] 
+...qualLaborLines,
+['Anfahrt / Fahrtkosten (netto):', bill.travelCost, 'normal'], 
+['Materialpauschale / -kosten (netto):', bill.materialCost, 'normal'], 
+['Zwischensumme Netto:', bill.totalNet, 'subtotal'], 
+[`zzgl. ${bill.vatRate} % MwSt.:`, bill.vatAmount, 'normal'], 
+['GESAMTBETRAG BRUTTO:', bill.totalGross, 'total'] 
 ]; 
-priceLines.forEach(([label, amount], pIdx) => { 
+priceLines.forEach(([label, amount, rowType]) => { 
 const r = sheet.getRow(curRow); 
-const isTotal = pIdx === priceLines.length - 1; 
-const isSubtotal = pIdx === 3; 
+const isTotal = rowType === 'total'; 
+const isSubtotal = rowType === 'subtotal'; 
 r.height = isTotal ? 23 : 20; 
 sheet.mergeCells(`F${curRow}:H${curRow}`); 
 r.getCell(6).value = label; 
@@ -1397,7 +1482,8 @@ c.alignment = { vertical: 'middle', horizontal: idx === 0 ? 'center' : 'left' };
 }); 
 
 let pRowIdx = 4; 
-photos.forEach((photo, idx) => { 
+for (let idx = 0; idx < photos.length; idx++) { 
+const photo = photos[idx];
 const r = photoSheet.getRow(pRowIdx); 
 r.getCell(1).value = `Foto ${idx + 1}`; 
 r.getCell(1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; 
@@ -1420,20 +1506,19 @@ right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
 } 
 
 let imgHeightPt = 165;
-if (photo.dataUrl && photo.dataUrl.includes(',')) { 
+const normPhoto = await normalizePhotoForOfficeEmbed(photo);
+if (normPhoto && isValidRasterDataUrl(normPhoto.dataUrl)) { 
 try { 
-const extMatch = photo.dataUrl.match(/^data:image\/(png|jpe?g)/i); 
-const ext = extMatch && extMatch[1].toLowerCase() === 'png' ? 'png' : 'jpeg'; 
-const origW = photo.width || 800; 
-const origH = photo.height || 600; 
+const origW = normPhoto.width; 
+const origH = normPhoto.height; 
 const maxW = 330;
 const maxH = 225;
 const ratio = Math.min(maxW / origW, maxH / origH);
 const targetW = Math.max(40, Math.round(origW * ratio));
 const targetH = Math.max(40, Math.round(origH * ratio));
-imgHeightPt = Math.ceil(targetH * 0.75) + 14;
+imgHeightPt = Math.ceil(targetH * 0.75) + 24;
 
-const imgId = workbook.addImage({ base64: photo.dataUrl, extension: ext }); 
+const imgId = workbook.addImage({ base64: normPhoto.dataUrl, extension: normPhoto.extension }); 
 photoSheet.addImage(imgId, { 
 tl: { col: 2.08, row: pRowIdx - 0.92 }, 
 ext: { width: targetW, height: targetH } 
@@ -1443,7 +1528,7 @@ ext: { width: targetW, height: targetH }
 const textHeightPt = calcWrappedLines(descFullText, 42) * 15 + 16;
 r.height = Math.max(80, imgHeightPt, textHeightPt);
 pRowIdx++; 
-}); 
+} 
 } 
 
 const safeName = (currentReport.kunde || 'Leistungsnachweis') 
@@ -1461,7 +1546,7 @@ try {
 showToast('Excel-Arbeitsmappe (.xlsx) wird erstellt...', 'info'); 
 const result = await createExcelBufferAndFilename(); 
 if (!result) { 
-showToast('Excel-Modul (.xlsx) ist ohne Internetverbindung nicht im Cache. Bitte Seite einmalig online öffnen oder CSV-Export nutzen.', 'error'); 
+showToast('Excel-Modul (.xlsx) ist ohne Internetverbindung nicht im Cache. Bitte Seite einmalig online öffnen oder „Drucken / PDF“ nutzen.', 'error'); 
 return; 
 } 
 const blob = new Blob([result.buffer], { 
@@ -1480,66 +1565,6 @@ showToast(`Excel-Datei „${result.filename}“ erstellt.`, 'success');
 console.error(err); 
 showToast('Fehler beim Erstellen der Excel-Datei.', 'error'); 
 } 
-} 
-
-function exportToCsv() { 
-const escapeCsvCell = (val) => { 
-const str = String(val ?? '').replace(/\r?\n/g, ' '); 
-if (str.includes(';') || str.includes('"') || str.includes('\n')) { 
-return `"${str.replace(/"/g, '""')}"`; 
-} 
-return str; 
-}; 
-
-const germanDate = formatDateGerman(currentReport.datum); 
-const rows = [ 
-['Beleg-Nr.', 'Datum', 'Kunde', 'Projekt', 'Einsatzort', 'Pos.', 'Start', 'Ende', 'Pause (Min.)', 'Dauer (HH:MM)', 'Dezimalstunden', 'Qualifikation', 'Tätigkeit', 'Material', 'Sonstiges'] 
-]; 
-
-(currentReport.positionen || []).forEach((pos, idx) => { 
-const isPauschale = pos.qualifikation === 'pauschale'; 
-const net = isPauschale ? null : calculateNetMinutes(pos); 
-const durObj = formatDuration(net); 
-const qualMeta = getQualificationMeta(pos.qualifikation); 
-const decStr = isPauschale ? '0,00' : (net !== null ? (net / 60).toFixed(2).replace('.', ',') : '0,00'); 
-
-rows.push([ 
-currentReport.id || '', 
-germanDate, 
-currentReport.kunde || '', 
-currentReport.projekt || '', 
-(currentReport.adresse || '').replace(/\r?\n/g, ', '), 
-idx + 1, 
-isPauschale ? '' : (pos.startzeit || ''), 
-isPauschale ? '' : (pos.endezeit || ''), 
-isPauschale ? 0 : (parseInt(pos.pause, 10) || 0), 
-isPauschale ? 'Pauschale' : durObj.hhmm.replace(' Std.', ''), 
-decStr, 
-qualMeta.label, 
-pos.taetigkeit || '', 
-pos.material || '', 
-pos.sonstiges || '' 
-]); 
-}); 
-
-const csvContent = '\uFEFF' + rows.map((r) => r.map(escapeCsvCell).join(';')).join('\r\n'); 
-const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }); 
-const url = URL.createObjectURL(blob); 
-
-const safeName = (currentReport.kunde || 'Leistungsnachweis') 
-.trim() 
-.replace(/[^a-zA-Z0-9äöüÄÖÜß_-]+/g, '_') 
-.substring(0, 30); 
-const filename = `${safeName}_${currentReport.id}_${currentReport.datum || getTodayISO()}.csv`; 
-
-const a = document.createElement('a'); 
-a.href = url; 
-a.download = filename; 
-document.body.appendChild(a); 
-a.click(); 
-document.body.removeChild(a); 
-setTimeout(() => URL.revokeObjectURL(url), 1000); 
-showToast(`CSV-Datei „${filename}“ heruntergeladen.`, 'success'); 
 } 
 
 // ========================================================================= 
@@ -1599,6 +1624,8 @@ closeOutputHubModal();
 } 
 
 async function shareCurrentReport() { 
+closeOutputHubModal();
+await ensureCloudPhotosLoadedForExport();
 const summaryText = buildShareSummaryText(); 
 const shareTitle = `Leistungsnachweis ${currentReport.id || ''} (${formatDateGerman(currentReport.datum)})`; 
 const photos = Array.isArray(currentReport.fotos) ? currentReport.fotos : []; 
@@ -1626,12 +1653,17 @@ type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 } 
 
 photos.forEach((photo, idx) => { 
+if (!photo || !isValidRasterDataUrl(photo.dataUrl)) return;
+try {
 const blob = dataUrlToBlob(photo.dataUrl); 
+const mime = blob.type || 'image/jpeg';
+const ext = mime.includes('png') ? 'png' : (mime.includes('webp') ? 'webp' : 'jpg');
 filesToShare.push( 
-new File([blob], `${currentReport.id || 'Beleg'}_Foto_${idx + 1}.jpg`, { 
-type: 'image/jpeg' 
+new File([blob], `${currentReport.id || 'Beleg'}_Foto_${idx + 1}.${ext}`, { 
+type: mime 
 }) 
 ); 
+} catch (e) {}
 }); 
 
 if (filesToShare.length > 0 && navigator.canShare && navigator.canShare({ files: filesToShare })) { 
