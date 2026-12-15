@@ -34,7 +34,7 @@ const mm = String(dateObj.getMinutes()).padStart(2, '0');
 return `${d}.${m}.${y} ${hh}:${mm}`; 
 } 
 
-function compressImageFile(file, maxSize = 640, quality = 0.55, stampText = '') { 
+function compressImageFile(file, maxSize = 640, quality = 0.55, stampText = '', outputMime = 'image/jpeg') { 
 return new Promise((resolve, reject) => { 
 const objectUrl = URL.createObjectURL(file);
 const img = new Image(); 
@@ -85,7 +85,7 @@ ctx.textBaseline = 'middle';
 ctx.fillText(stampText, boxX + padX, boxY + boxH / 2); 
 } 
 
-const compressedDataUrl = canvas.toDataURL('image/jpeg', quality); 
+const compressedDataUrl = canvas.toDataURL(outputMime, quality); 
 canvas.width = 0;
 canvas.height = 0;
 URL.revokeObjectURL(objectUrl);
