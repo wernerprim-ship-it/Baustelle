@@ -178,18 +178,14 @@ width: auto !important;
 height: auto !important; 
 object-fit: contain !important; 
 } 
-/* Innerhalb von @media print { ... } in css/styles.css: */
-#section-photos:not(.has-photos) {
-  display: none !important;
-}
 
-#section-photos.has-photos {
-  display: block !important;
-  page-break-before: always !important;
-  break-before: page !important;
-  margin-top: 0 !important;
-  padding: 10px !important;
-}
+#section-photos { 
+page-break-before: always !important; 
+break-before: page !important; 
+margin-top: 0 !important; 
+padding: 10px !important; 
+} 
+
 .print-photo-grid { 
 display: grid !important; 
 grid-template-columns: repeat(2, 1fr) !important; 
