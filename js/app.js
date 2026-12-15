@@ -903,10 +903,6 @@ closeOutputHubModal();
 syncHeaderPrintMirrors(); 
 window.print(); 
 }); 
-document.getElementById('hub-btn-csv')?.addEventListener('click', () => { 
-closeOutputHubModal(); 
-exportToCsv(); 
-}); 
 document.getElementById('hub-btn-native-share')?.addEventListener('click', () => { 
 shareCurrentReport(); 
 }); 
@@ -950,7 +946,6 @@ if (act === 'next-day') startNextDayReport();
 else if (act === 'masterdata') openMasterDataDrawer('customers'); 
 else if (act === 'word') openWordExportModal(); 
 else if (act === 'excel') exportToExcel(); 
-else if (act === 'csv') exportToCsv(); 
 else if (act === 'share') shareCurrentReport(); 
 else if (act === 'print') { 
 syncHeaderPrintMirrors(); 
@@ -961,7 +956,6 @@ openOutputHubModal(false);
 }); 
 }); 
 } 
-document.getElementById('btn-export-csv').addEventListener('click', exportToCsv); 
 document.getElementById('btn-share-report').addEventListener('click', () => openOutputHubModal(true)); 
 document.getElementById('btn-print').addEventListener('click', () => { 
 syncHeaderPrintMirrors(); 
@@ -1029,7 +1023,10 @@ renderSignatures();
 updateArchiveBadge(); 
 closeHistoryDrawer();
 if ((!Array.isArray(currentReport.fotos) || currentReport.fotos.length === 0) && Number(currentReport.cloudPhotoCount || 0) > 0) {
- reloadCurrentReportPhotosFromCloud(true);
+ if (action === 'export') {
+  showToast('Cloud-Fotos werden für den Export geladen...', 'info');
+ }
+ await reloadCurrentReportPhotosFromCloud(true);
 } 
 if (action === 'export') { 
 openOutputHubModal(false); 
