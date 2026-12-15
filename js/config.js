@@ -82,7 +82,7 @@ const QUALIFICATION_LEVELS = [
 ]; 
 
 const DEFAULT_BILLING_DATA = { 
-hourlyRate: 68.00, 
+hourlyRate: 60.00, 
 rates: { 
 meister: 60.00, 
 geselle: 50.00, 
@@ -102,7 +102,7 @@ function getQualificationRate(qualKey, report = currentReport) {
 const defBill = masterData.billing || DEFAULT_BILLING_DATA; 
 const rates = defBill.rates || DEFAULT_BILLING_DATA.rates; 
 const key = (qualKey === 'meister' || qualKey === 'geselle' || qualKey === 'azubi' || qualKey === 'pauschale') ? qualKey : 'geselle'; 
-const fallbackGeselle = Number(rates.geselle ?? defBill.hourlyRate ?? 68); 
+const fallbackGeselle = Number(rates.geselle ?? defBill.hourlyRate ?? 50); 
 
 if (key === 'pauschale') { 
 if (rates.pauschale !== undefined && rates.pauschale !== '' && !isNaN(Number(rates.pauschale))) { 
