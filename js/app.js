@@ -173,7 +173,7 @@ document.getElementById('input-comp-logo').addEventListener('change', async (e) 
 const file = e.target.files?.[0]; 
 if (!file) return; 
 try { 
-const { dataUrl } = await compressImageFile(file, 360, 0.85, ''); 
+const { dataUrl } = await compressImageFile(file, 360, 0.9, '', 'image/png'); 
 masterData.company.logoDataUrl = dataUrl; 
 saveMasterData(); 
 renderCompanyForm(); 
@@ -1511,53 +1511,11 @@ notify: (msg, type = 'info') => showToast(msg, type)
 
 init(); 
 
-// 1. Offline-Cache Service Worker (für CDN-Bibliotheken wie docx.js, ExcelJS, Tailwind, Lucide & Fonts)
+// 1. Offline-Cache Service Worker (aus echter sw.js Datei)
 (function registerOfflineServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-
-  const swCode = `
-    const CACHE_NAME = 'leistungsnachweis-cdn-v1';
-    const CDN_HOSTS = ['cdn.tailwindcss.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
-
-    self.addEventListener('install', (event) => {
-      self.skipWaiting();
-    });
-
-    self.addEventListener('activate', (event) => {
-      event.waitUntil(self.clients.claim());
-    });
-
-    self.addEventListener('fetch', (event) => {
-      const req = event.request;
-      if (req.method !== 'GET') return;
-      const url = new URL(req.url);
-      const isSameOrigin = url.origin === self.location.origin;
-      const isCdnAsset = CDN_HOSTS.some((h) => url.hostname.includes(h));
-
-      if (!isSameOrigin && !isCdnAsset) return;
-
-      event.respondWith(
-        caches.open(CACHE_NAME).then(async (cache) => {
-          const cached = await cache.match(req);
-          const networkFetch = fetch(req).then((res) => {
-            if (res && (res.status === 200 || res.type === 'opaque')) {
-              cache.put(req, res.clone()).catch(() => {});
-            }
-            return res;
-          }).catch(() => cached);
-
-          return cached || networkFetch;
-        })
-      );
-    });
-  `;
-
-  try {
-    const blob = new Blob([swCode], { type: 'application/javascript' });
-    const swUrl = URL.createObjectURL(blob);
-    navigator.serviceWorker.register(swUrl).catch(() => {});
-  } catch (e) {}
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
 })();
 
 // 2. Mobile Tastatur: fokussiertes Eingabefeld in Modals/Drawers automatisch sichtbar halten
