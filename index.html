@@ -63,7 +63,7 @@
 <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div> 
 
 <!-- Lightbox-Modal für Foto-Vorschau --> 
-<div id="photo-lightbox-modal" role="dialog" aria-modal="true" aria-label="Foto-Vorschau" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 no-print"> 
+<div id="photo-lightbox-modal" role="dialog" aria-modal="true" aria-label="Foto-Vorschau" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 no-print"> 
 <div class="relative max-w-4xl w-full flex flex-col items-center"> 
 <button id="close-lightbox-btn" type="button" class="self-end mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 text-white hover:bg-white/25 text-xs font-semibold transition-soft"> 
 <i data-lucide="x" class="w-4 h-4"></i> 
@@ -75,7 +75,7 @@
 </div> 
 
 <!-- Zentraler Ausgabe-, Export- & Teilen-Dialog --> 
-<div id="output-hub-modal" role="dialog" aria-modal="true" aria-labelledby="output-hub-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-sm p-3 sm:p-4 no-print overflow-y-auto"> 
+<div id="output-hub-modal" role="dialog" aria-modal="true" aria-labelledby="output-hub-title" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/45 backdrop-blur-sm p-3 sm:p-4 no-print overflow-y-auto"> 
 <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full my-auto overflow-hidden flex flex-col max-h-[92vh]"> 
 <!-- Dialog-Kopf --> 
 <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0"> 
@@ -236,7 +236,7 @@ Schließen
 </div> 
 
 <!-- Bestätigungs-Dialog --> 
-<div id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 no-print"> 
+<div id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 no-print"> 
 <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6"> 
 <div class="flex items-start gap-3.5"> 
 <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0"> 
@@ -1489,11 +1489,11 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 </div> 
 
 <!-- Anwendungslogik --> 
-<script src="js/config.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/media.js"></script>
-<script src="js/export.js"></script>
+<script defer src="js/config.js"></script>
+<script defer src="js/storage.js"></script>
+<script defer src="js/ui.js"></script>
+<script defer src="js/media.js"></script>
+<script defer src="js/export.js"></script>
 <script type="module" src="js/cloud.js"></script>
 <script type="module" src="js/app.js"></script>
 
