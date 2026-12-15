@@ -148,7 +148,7 @@
 <!-- Datei-Exporte & Druck --> 
 <div class="space-y-2"> 
 <div class="text-xs font-bold text-slate-700">1. Datei herunterladen oder drucken</div> 
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"> 
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"> 
 <button id="hub-btn-word" type="button" class="flex flex-col items-start gap-1.5 p-3 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-left transition-soft"> 
 <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center"> 
 <i data-lucide="file-text" class="w-4 h-4"></i> 
@@ -176,16 +176,6 @@
 <div> 
 <div class="text-xs font-bold text-slate-900">DIN-A4 / PDF</div> 
 <div class="text-[10px] text-slate-600">Druckansicht</div> 
-</div> 
-</button> 
-
-<button id="hub-btn-csv" type="button" class="flex flex-col items-start gap-1.5 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition-soft"> 
-<div class="w-8 h-8 rounded-lg bg-slate-500 text-white flex items-center justify-center"> 
-<i data-lucide="file-spreadsheet" class="w-4 h-4"></i> 
-</div> 
-<div> 
-<div class="text-xs font-bold text-slate-900">CSV-Datei</div> 
-<div class="text-[10px] text-slate-600">Rohdaten-Tabelle</div> 
 </div> 
 </button> 
 </div> 
@@ -840,10 +830,6 @@ Entwurf
 <i data-lucide="sheet" class="w-4 h-4 text-emerald-700"></i> 
 <span>Excel-Datei (.xlsx)</span> 
 </button> 
-<button type="button" data-mobile-menu-action="csv" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 text-left"> 
-<i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-500"></i> 
-<span>CSV-Export</span> 
-</button> 
 <button type="button" data-mobile-menu-action="share" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-brand-700 hover:bg-brand-50 text-left"> 
 <i data-lucide="share-2" class="w-4 h-4 text-brand-600"></i> 
 <span>Teilen (WhatsApp / Mail)</span> 
@@ -938,15 +924,6 @@ Entwurf
 <div> 
 <div class="text-sm font-semibold text-slate-900">Excel-Tabelle (.xlsx)</div> 
 <div class="text-[11px] text-slate-500">Arbeitsmappe mit eingebetteten Fotos</div> 
-</div> 
-</button> 
-<button id="btn-export-csv" type="button" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left hover:bg-slate-50 transition-soft"> 
-<div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"> 
-<i data-lucide="file-spreadsheet" class="w-4 h-4"></i> 
-</div> 
-<div> 
-<div class="text-sm font-medium text-slate-800">CSV-Export (.csv)</div> 
-<div class="text-[11px] text-slate-500">Tabellendaten für Weiterverarbeitung</div> 
 </div> 
 </button> 
 </div> 
