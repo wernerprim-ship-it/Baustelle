@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <title>Leistungsnachweis 131226</title>
+  <title>Leistungsnachweis 13-12-26 Cloud</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -57,7 +57,8 @@
       }
     }
     /* Verhindert versehentliches Seiten-Scrollen beim Unterschreiben auf Touch-Displays */
-    .sig-canvas:not(.sig-locked) {
+    .sig-canvas:not(.sig-locked),
+    #sig-fullscreen-canvas {
       touch-action: none;
     }
   </style>
@@ -76,6 +77,50 @@
 
 <!-- Toast-Benachrichtigungen --> 
 <div id="toast-container" class="fixed top-16 sm:top-20 right-3 sm:right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div> 
+
+<!-- Vollbild-Unterschriften-Modal für breite Kundenunterschriften auf dem Smartphone -->
+<div id="sig-fullscreen-modal" role="dialog" aria-modal="true" aria-labelledby="sig-fs-title" class="fixed inset-0 z-[75] hidden flex-col bg-slate-950/90 backdrop-blur-sm p-3 sm:p-6 no-print">
+  <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 flex-1 flex flex-col overflow-hidden max-w-4xl w-full mx-auto">
+    <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
+          <i data-lucide="pen-tool" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h3 id="sig-fs-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">Unterschrift – Großansicht</h3>
+          <p id="sig-fs-subtitle" class="text-[11px] text-slate-500 truncate">Bitte mit Finger oder Stift unterschreiben</p>
+        </div>
+      </div>
+      <button id="btn-sig-fs-close" type="button" class="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200/70 transition-soft" title="Abbrechen">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 relative bg-white p-3 sm:p-5 flex flex-col">
+      <div class="relative flex-1 w-full rounded-xl border-2 border-dashed border-brand-300 bg-slate-50/40 overflow-hidden">
+        <canvas id="sig-fullscreen-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+        <div class="pointer-events-none absolute inset-x-6 bottom-8 border-b border-slate-300"></div>
+        <span class="pointer-events-none absolute left-6 bottom-3 text-[11px] text-slate-400">Unterschriftslinie</span>
+      </div>
+    </div>
+
+    <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 shrink-0 pb-safe">
+      <button id="btn-sig-fs-clear" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-soft">
+        <i data-lucide="eraser" class="w-4 h-4"></i>
+        <span>Leeren</span>
+      </button>
+      <div class="flex items-center gap-2">
+        <button id="btn-sig-fs-cancel" type="button" class="px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-soft">
+          Abbrechen
+        </button>
+        <button id="btn-sig-fs-apply" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-soft">
+          <i data-lucide="check" class="w-4 h-4"></i>
+          <span>Übernehmen</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Lightbox-Modal für Foto-Vorschau --> 
 <div id="photo-lightbox-modal" role="dialog" aria-modal="true" aria-label="Foto-Vorschau" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 no-print"> 
@@ -415,7 +460,7 @@ class="md-tab-btn px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium border
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Abweichender Stundensatz € netto (optional)</label> 
-<input id="md-cust-rate" type="number" step="0.01" min="0" placeholder="Leer = Standard-Stundensatz" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="md-cust-rate" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Leer = Standard-Stundensatz" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Notiz / Ansprechpartner (optional)</label> 
@@ -525,15 +570,15 @@ Diese Angaben erscheinen im App-Header, auf dem DIN-A4-Ausdruck sowie im Excel- 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">E-Mail</label> 
-<input id="comp-email" type="email" placeholder="Schreinerei-Felten@t-online.de" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-email" type="email" inputmode="email" placeholder="Schreinerei-Felten@t-online.de" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Telefon</label> 
-<input id="comp-phone" type="text" placeholder="+49(0)651-16770" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-phone" type="tel" inputmode="tel" placeholder="+49(0)651-16770" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Mobil</label> 
-<input id="comp-mobile" type="text" placeholder="+49(0)171-6998550" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-mobile" type="tel" inputmode="tel" placeholder="+49(0)171-6998550" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div class="sm:col-span-2"> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Zusatzzeile (optional, z. B. USTD-ID-Nr. DE 309493189 / www.schreinerei-felten.com )</label> 
@@ -571,20 +616,20 @@ Hinterlege die Stundensätze pro Qualifikationsstufe (Meister, Geselle, Auszubil
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"> 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Meister (€ / Std.)</label> 
-<input id="bill-rate-meister" type="number" step="0.01" min="0" placeholder="65,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-meister" type="number" inputmode="decimal" step="0.01" min="0" placeholder="65,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Geselle (€ / Std.)</label> 
-<input id="bill-rate-geselle" type="number" step="0.01" min="0" placeholder="50,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-geselle" type="number" inputmode="decimal" step="0.01" min="0" placeholder="50,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Auszubildender (€ / Std.)</label> 
-<input id="bill-rate-azubi" type="number" step="0.01" min="0" placeholder="40,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-azubi" type="number" inputmode="decimal" step="0.01" min="0" placeholder="40,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Pauschale (€)</label> 
-<input id="bill-rate-pauschale" type="number" step="0.01" min="0" placeholder="25,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-pauschale" type="number" inputmode="decimal" step="0.01" min="0" placeholder="25,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 </div> 
 </div> 
@@ -600,11 +645,11 @@ Hinterlege die Stundensätze pro Qualifikationsstufe (Meister, Geselle, Auszubil
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Anfahrtspauschale (€ netto)</label> 
-<input id="bill-travel-flat" type="number" step="0.01" min="0" placeholder="25,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-travel-flat" type="number" inputmode="decimal" step="0.01" min="0" placeholder="25,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Kilometerpauschale (€ netto / km)</label> 
-<input id="bill-km-rate" type="number" step="0.01" min="0" placeholder="0,50" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-km-rate" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,50" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 </div> 
 
@@ -635,7 +680,7 @@ Beim Anlegen eines neuen Leistungsnachweises wird automatisch die nächste freie
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Nächste laufende Nr.</label> 
-<input id="num-next" type="number" min="1" step="1" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="num-next" type="number" inputmode="numeric" min="1" step="1" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Stellen (auffüllen mit 0)</label> 
@@ -780,7 +825,7 @@ Schließen
 </aside> 
 </div> 
 
-<!-- Top-Header (auf Handy schlank und ohne doppelte Speicher-Buttons) --> 
+<!-- Top-Header --> 
 <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm no-print"> 
 <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3"> 
 <!-- Links: Marke, Titel & kompakte Status-Badges --> 
@@ -805,7 +850,7 @@ Entwurf
 </div> 
 </div> 
 
-<!-- Kompakte Mobil-Steuerung (< lg) – doppelter Speicher-Button entfernt für mehr Platz --> 
+<!-- Kompakte Mobil-Steuerung (< lg) --> 
 <div class="flex lg:hidden items-center gap-1.5 shrink-0"> 
 <button id="btn-mobile-top-new" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-700 bg-white border border-slate-200 active:scale-95 transition-soft" title="Neuer Nachweis"> 
 <i data-lucide="file-plus-2" class="w-4 h-4 text-slate-600"></i> 
@@ -989,7 +1034,7 @@ Entwurf
 <!-- Hauptbereich --> 
 <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5"> 
 
-<!-- Desktop-Sektionen-Schnellwahl (auf Mobilgeräten in der unteren Daumenleiste untergebracht, um oben Platz zu sparen) --> 
+<!-- Desktop-Sektionen-Schnellwahl --> 
 <nav aria-label="Sektionen-Schnellwahl" class="hidden lg:flex sticky top-16 z-20 -mx-1 px-1 py-1.5 bg-slate-100/95 backdrop-blur-md border-b border-slate-200/80 items-center gap-1.5 overflow-x-auto no-scrollbar no-print"> 
 <button type="button" data-jump-section="section-order" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:border-brand-300 hover:text-brand-700 shadow-2xs shrink-0 transition-soft"> 
 <span class="w-4 h-4 rounded-md bg-brand-50 text-brand-700 flex items-center justify-center text-[10px] font-bold">1</span> 
@@ -1126,9 +1171,15 @@ class="no-print w-full min-h-[44px] px-3 py-2.5 text-base lg:text-sm bg-slate-50
 </div> 
 
 <div class="sm:col-span-2 lg:col-span-12"> 
-<label for="input-adresse" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1"> 
-Einsatzort / Adresse 
-</label> 
+<div class="flex items-center justify-between mb-1">
+  <label for="input-adresse" class="block text-xs font-semibold uppercase tracking-wider text-slate-600"> 
+  Einsatzort / Adresse 
+  </label>
+  <button type="button" data-focus-dictate="input-adresse" class="sm:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-slate-500 hover:text-brand-700 bg-slate-100 no-print" title="Adresse diktieren">
+    <i data-lucide="mic" class="w-3 h-3 text-brand-600"></i>
+    <span>Diktieren</span>
+  </button>
+</div>
 <div class="relative no-print"> 
 <i data-lucide="map-pin" class="w-4 h-4 absolute left-3 top-3.5 text-slate-400 no-print"></i> 
 <textarea 
@@ -1200,7 +1251,8 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 </div> 
 </div> 
 
-<div id="quick-chips-container" class="space-y-2 pt-1 no-print"> 
+<!-- Auf Smartphones (< 640 px) initial eingeklappt, per Button "Schnell-Chips" einblendbar -->
+<div id="quick-chips-container" class="hidden sm:block space-y-2 pt-1 no-print"> 
 <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap"> 
 <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 flex items-center gap-1"> 
 <i data-lucide="zap" class="w-3 h-3 text-amber-500"></i> 
@@ -1279,16 +1331,16 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 <button id="btn-apply-travel-flat" type="button" class="text-xs font-semibold text-brand-700 hover:underline py-0.5">Pauschale</button> 
 </div> 
 <div class="flex items-center gap-1.5"> 
-<input id="input-bill-travel" type="number" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="input-bill-travel" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 <div class="flex items-center gap-1 shrink-0" title="Kilometer eingeben (multipliziert mit km-Satz)"> 
-<input id="input-bill-km" type="number" step="0.1" min="0" placeholder="km" class="w-20 min-h-[42px] px-2 py-1.5 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none tabular-nums" /> 
+<input id="input-bill-km" type="number" inputmode="decimal" step="0.1" min="0" placeholder="km" class="w-20 min-h-[42px] px-2 py-1.5 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none tabular-nums" /> 
 </div> 
 </div> 
 </div> 
 
 <div class="bg-white p-3 rounded-xl border border-slate-200"> 
 <label for="input-bill-material-cost" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Materialpauschale / -kosten (€ netto)</label> 
-<input id="input-bill-material-cost" type="number" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="input-bill-material-cost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 
 <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between"> 
@@ -1356,11 +1408,14 @@ Die fachgerechte Ausführung der aufgeführten Handwerksleistungen sowie der ang
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-8 pt-1"> 
 <!-- Unterschrift Auftragnehmer --> 
 <div> 
-<div class="mb-2 flex items-center gap-2"> 
+<div class="mb-2 flex items-center gap-1.5 sm:gap-2"> 
 <div class="relative flex-1 no-print"> 
 <i data-lucide="map-pin" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"></i> 
 <input id="input-sig-place-contractor" type="text" placeholder="Ort, Datum (Auftragnehmer)" class="w-full min-h-[40px] pl-8 pr-2.5 py-1.5 text-sm sm:text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 disabled:opacity-65 disabled:cursor-not-allowed" /> 
 </div> 
+<button type="button" data-open-sig-fs="contractor" title="Großansicht zum Unterschreiben öffnen" class="no-print inline-flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft shrink-0">
+  <i data-lucide="maximize-2" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></i>
+</button>
 <button type="button" data-toggle-sig-edit="contractor" id="btn-toggle-sig-contractor" title="Bearbeiten ein-/ausschalten" class="no-print inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"> 
 <i data-lucide="lock" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
 <span>Bearbeiten: Aus</span> 
@@ -1371,7 +1426,7 @@ Die fachgerechte Ausführung der aufgeführten Handwerksleistungen sowie der ang
 <canvas id="sig-canvas-contractor" class="sig-canvas sig-locked w-full h-full block"></canvas> 
 <img id="print-sig-img-contractor" alt="Unterschrift Auftragnehmer" class="hidden print-sig-img" /> 
 <span id="sig-placeholder-contractor" class="no-print pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none px-3 text-center"> 
-Zum Unterschreiben „Bearbeiten“ einschalten 
+Zum Unterschreiben „Bearbeiten“ einschalten oder Großansicht wählen 
 </span> 
 <button type="button" data-clear-sig="contractor" id="btn-clear-sig-contractor" title="Unterschrift löschen" class="hidden no-print absolute top-2 right-2 inline-flex items-center gap-1 px-3 py-2 min-h-[38px] sm:px-2 sm:py-1 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-medium text-slate-600 bg-white/95 border border-slate-200 hover:text-rose-600 hover:border-rose-200 shadow-sm transition-soft"> 
 <i data-lucide="eraser" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
@@ -1385,11 +1440,14 @@ Ort, Datum / Unterschrift Auftragnehmer (<span id="sign-company-name">Schreinere
 
 <!-- Unterschrift Auftraggeber --> 
 <div> 
-<div class="mb-2 flex items-center gap-2"> 
+<div class="mb-2 flex items-center gap-1.5 sm:gap-2"> 
 <div class="relative flex-1 no-print"> 
 <i data-lucide="map-pin" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"></i> 
 <input id="input-sig-place-customer" type="text" placeholder="Ort, Datum (Auftraggeber)" class="w-full min-h-[40px] pl-8 pr-2.5 py-1.5 text-sm sm:text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 disabled:opacity-65 disabled:cursor-not-allowed" /> 
 </div> 
+<button type="button" data-open-sig-fs="customer" title="Großansicht zum Unterschreiben öffnen" class="no-print inline-flex items-center justify-center w-10 h-10 sm:w-8 sm:h-8 rounded-xl sm:rounded-lg text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft shrink-0">
+  <i data-lucide="maximize-2" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></i>
+</button>
 <button type="button" data-toggle-sig-edit="customer" id="btn-toggle-sig-customer" title="Bearbeiten ein-/ausschalten" class="no-print inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"> 
 <i data-lucide="lock" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
 <span>Bearbeiten: Aus</span> 
@@ -1400,7 +1458,7 @@ Ort, Datum / Unterschrift Auftragnehmer (<span id="sign-company-name">Schreinere
 <canvas id="sig-canvas-customer" class="sig-canvas sig-locked w-full h-full block"></canvas> 
 <img id="print-sig-img-customer" alt="Unterschrift Auftraggeber" class="hidden print-sig-img" /> 
 <span id="sig-placeholder-customer" class="no-print pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none px-3 text-center"> 
-Zum Unterschreiben „Bearbeiten“ einschalten 
+Zum Unterschreiben „Bearbeiten“ einschalten oder Großansicht wählen 
 </span> 
 <button type="button" data-clear-sig="customer" id="btn-clear-sig-customer" title="Unterschrift löschen" class="hidden no-print absolute top-2 right-2 inline-flex items-center gap-1 px-3 py-2 min-h-[38px] sm:px-2 sm:py-1 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-medium text-slate-600 bg-white/95 border border-slate-200 hover:text-rose-600 hover:border-rose-200 shadow-sm transition-soft"> 
 <i data-lucide="eraser" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
@@ -1479,6 +1537,11 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 
 </main> 
 
+<!-- Floating "Nach oben"-Button beim Scrollen -->
+<button id="btn-scroll-top" type="button" aria-label="Nach oben scrollen" class="fixed right-3.5 bottom-32 lg:bottom-6 z-30 hidden w-11 h-11 rounded-full bg-slate-800/90 text-white shadow-lg border border-slate-700 items-center justify-center active:scale-95 transition-soft no-print">
+  <i data-lucide="arrow-up" class="w-5 h-5"></i>
+</button>
+
 <!-- Fixierte Daumen-Aktions- & Sektionen-Leiste am unteren Bildschirmrand (Mobil & Tablet) --> 
 <div class="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg no-print"> 
 <!-- Integrierte Sektionen-Schnellwahl direkt über den Hauptaktionen -->
@@ -1506,20 +1569,20 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 <div class="text-[11px] font-medium text-slate-500 truncate"> 
 <span id="mobile-sticky-pos">0 Pos.</span> • Gesamt 
 </div> 
-<div class="flex items-baseline gap-1"> 
+<div class="flex items-baseline gap-1 flex-wrap"> 
 <span id="mobile-sticky-hhmm" class="text-sm sm:text-base font-bold text-slate-900 tabular-nums">00:00 Std.</span> 
 <span id="mobile-sticky-dec" class="text-[11px] sm:text-xs font-semibold text-brand-600 tabular-nums">(0,00 h)</span> 
 </div> 
 </div> 
 
-<div class="flex items-center gap-1.5 sm:gap-2 shrink-0"> 
-<button id="btn-mobile-add-pos" type="button" class="inline-flex items-center gap-1.5 px-3.5 h-11 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 active:scale-95 shadow transition-soft"> 
+<div class="flex items-center gap-1.5 shrink-0"> 
+<button id="btn-mobile-add-pos" type="button" class="inline-flex items-center gap-1 px-3 h-11 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 active:scale-95 shadow transition-soft"> 
 <i data-lucide="plus" class="w-4 h-4"></i> 
-<span>Position</span> 
+<span>Pos.</span> 
 </button> 
-<button id="btn-mobile-output-hub" type="button" class="inline-flex items-center gap-1.5 px-3 h-11 rounded-xl text-xs sm:text-sm font-semibold text-brand-800 bg-brand-50 border border-brand-200 active:scale-95 transition-soft" title="Word, Excel, Drucken &amp; Teilen"> 
+<button id="btn-mobile-output-hub" type="button" class="inline-flex items-center gap-1 px-2.5 h-11 rounded-xl text-xs sm:text-sm font-semibold text-brand-800 bg-brand-50 border border-brand-200 active:scale-95 transition-soft" title="Word, Excel, Drucken &amp; Teilen"> 
 <i data-lucide="send" class="w-4 h-4 text-brand-600"></i> 
-<span>Ausgabe</span> 
+<span class="hidden min-[380px]:inline">Ausgabe</span> 
 </button> 
 <button id="btn-mobile-save" type="button" class="inline-flex items-center justify-center w-11 h-11 rounded-xl text-slate-700 bg-slate-100 border border-slate-200 active:scale-95 transition-soft" title="Speichern"> 
 <i data-lucide="save" class="w-4 h-4"></i> 
@@ -1536,6 +1599,184 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 <script defer src="js/export.js"></script>
 <script type="module" src="js/cloud.js"></script>
 <script type="module" src="js/app.js"></script>
+
+<!-- Inline Mobile UX-Helfer (Großansicht-Unterschrift, Diktat-Fokus, Scroll-Top, Haptik) -->
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const vibrate = (ms = 20) => {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(ms); } catch (_) {}
+      }
+    };
+
+    // 1. Floating "Nach oben"-Button
+    const scrollTopBtn = document.getElementById('btn-scroll-top');
+    if (scrollTopBtn) {
+      window.addEventListener('scroll', () => {
+        if (window.scrollY > 400) {
+          scrollTopBtn.classList.remove('hidden');
+          scrollTopBtn.classList.add('flex');
+        } else {
+          scrollTopBtn.classList.add('hidden');
+          scrollTopBtn.classList.remove('flex');
+        }
+      }, { passive: true });
+
+      scrollTopBtn.addEventListener('click', () => {
+        vibrate(15);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    // 2. Diktat-Fokus-Buttons
+    document.querySelectorAll('[data-focus-dictate]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.getAttribute('data-focus-dictate'));
+        if (target) {
+          vibrate(15);
+          target.focus();
+        }
+      });
+    });
+
+    // 3. Visuelles + haptisches Feedback beim mobilen Speichern
+    const mobileSaveBtn = document.getElementById('btn-mobile-save');
+    if (mobileSaveBtn) {
+      mobileSaveBtn.addEventListener('click', () => {
+        vibrate(25);
+        mobileSaveBtn.classList.remove('bg-slate-100', 'text-slate-700', 'border-slate-200');
+        mobileSaveBtn.classList.add('bg-emerald-600', 'text-white', 'border-emerald-600');
+        setTimeout(() => {
+          mobileSaveBtn.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-600');
+          mobileSaveBtn.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+        }, 1200);
+      });
+    }
+
+    // 4. Vollbild-Unterschriften-Overlay
+    const fsModal = document.getElementById('sig-fullscreen-modal');
+    const fsCanvas = document.getElementById('sig-fullscreen-canvas');
+    const fsTitle = document.getElementById('sig-fs-title');
+    let activeRole = null;
+    let drawing = false;
+    let lastPt = null;
+
+    const resizeFsCanvas = () => {
+      if (!fsCanvas) return;
+      const rect = fsCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      fsCanvas.width = rect.width * dpr;
+      fsCanvas.height = rect.height * dpr;
+      const ctx = fsCanvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0f172a';
+    };
+
+    const getPos = (e) => {
+      const rect = fsCanvas.getBoundingClientRect();
+      const touch = e.touches ? e.touches[0] : e;
+      return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+    };
+
+    if (fsModal && fsCanvas) {
+      const ctx = fsCanvas.getContext('2d');
+
+      const startDraw = (e) => {
+        e.preventDefault();
+        drawing = true;
+        lastPt = getPos(e);
+      };
+      const moveDraw = (e) => {
+        if (!drawing) return;
+        e.preventDefault();
+        const pt = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+        lastPt = pt;
+      };
+      const endDraw = () => { drawing = false; };
+
+      fsCanvas.addEventListener('mousedown', startDraw);
+      fsCanvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+      fsCanvas.addEventListener('touchstart', startDraw, { passive: false });
+      fsCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+      fsCanvas.addEventListener('touchend', endDraw);
+
+      document.querySelectorAll('[data-open-sig-fs]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeRole = btn.getAttribute('data-open-sig-fs');
+          if (fsTitle) {
+            fsTitle.textContent = activeRole === 'customer'
+              ? 'Unterschrift Auftraggeber (Kunde)'
+              : 'Unterschrift Auftragnehmer';
+          }
+          vibrate(20);
+          fsModal.classList.remove('hidden');
+          fsModal.classList.add('flex');
+          requestAnimationFrame(() => {
+            resizeFsCanvas();
+            const srcCanvas = document.getElementById(`sig-canvas-${activeRole}`);
+            if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
+              const rect = fsCanvas.getBoundingClientRect();
+              ctx.drawImage(srcCanvas, 0, 0, rect.width, rect.height);
+            }
+          });
+        });
+      });
+
+      const closeFs = () => {
+        fsModal.classList.add('hidden');
+        fsModal.classList.remove('flex');
+        activeRole = null;
+      };
+
+      document.getElementById('btn-sig-fs-close')?.addEventListener('click', closeFs);
+      document.getElementById('btn-sig-fs-cancel')?.addEventListener('click', closeFs);
+      document.getElementById('btn-sig-fs-clear')?.addEventListener('click', () => {
+        vibrate(15);
+        const rect = fsCanvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+      });
+
+      document.getElementById('btn-sig-fs-apply')?.addEventListener('click', () => {
+        if (!activeRole) return;
+        const targetCanvas = document.getElementById(`sig-canvas-${activeRole}`);
+        const toggleBtn = document.getElementById(`btn-toggle-sig-${activeRole}`);
+        if (targetCanvas) {
+          // Falls gesperrt, kurz entsperren, damit media.js/app.js den Zustand erkennt
+          if (targetCanvas.classList.contains('sig-locked') && toggleBtn) {
+            toggleBtn.click();
+          }
+          const tCtx = targetCanvas.getContext('2d');
+          const tRect = targetCanvas.getBoundingClientRect();
+          const dpr = window.devicePixelRatio || 1;
+          if (targetCanvas.width === 0) {
+            targetCanvas.width = tRect.width * dpr;
+            targetCanvas.height = tRect.height * dpr;
+          }
+          tCtx.save();
+          tCtx.setTransform(1, 0, 0, 1, 0, 0);
+          tCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+          tCtx.drawImage(fsCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
+          tCtx.restore();
+
+          // Placeholder ausblenden & Lösch-Button einblenden
+          document.getElementById(`sig-placeholder-${activeRole}`)?.classList.add('hidden');
+          document.getElementById(`btn-clear-sig-${activeRole}`)?.classList.remove('hidden');
+          targetCanvas.dispatchEvent(new Event('mouseup', { bubbles: true }));
+        }
+        vibrate(25);
+        closeFs();
+      });
+    }
+  });
+</script>
 
 </body>
 </html>
