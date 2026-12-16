@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <title>Leistungsnachweis 13-12-26 Cloud</title>
+  <title>Leistungsnachweis 131226</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -46,10 +46,25 @@
   </script>
 
   <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    /* Mobile UX-Optimierungen */
+    @media (max-width: 639px) {
+      #view-table-wrapper {
+        display: none !important;
+      }
+      #view-cards-wrapper {
+        display: block !important;
+      }
+    }
+    /* Verhindert versehentliches Seiten-Scrollen beim Unterschreiben auf Touch-Displays */
+    .sig-canvas:not(.sig-locked) {
+      touch-action: none;
+    }
+  </style>
 </head>
 
 
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-24 lg:pb-8"> 
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-36 lg:pb-8"> 
 
 <!-- Autocomplete-Datenlisten --> 
 <datalist id="list-kunden"></datalist> 
@@ -60,12 +75,12 @@
 <div id="textarea-autocomplete-popup" class="hidden fixed z-50 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto py-1 text-sm no-print"></div> 
 
 <!-- Toast-Benachrichtigungen --> 
-<div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div> 
+<div id="toast-container" class="fixed top-16 sm:top-20 right-3 sm:right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div> 
 
 <!-- Lightbox-Modal für Foto-Vorschau --> 
 <div id="photo-lightbox-modal" role="dialog" aria-modal="true" aria-label="Foto-Vorschau" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 no-print"> 
 <div class="relative max-w-4xl w-full flex flex-col items-center"> 
-<button id="close-lightbox-btn" type="button" class="self-end mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 text-white hover:bg-white/25 text-xs font-semibold transition-soft"> 
+<button id="close-lightbox-btn" type="button" class="self-end mb-2 inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-white/15 text-white hover:bg-white/25 text-xs font-semibold transition-soft"> 
 <i data-lucide="x" class="w-4 h-4"></i> 
 <span>Schließen</span> 
 </button> 
@@ -75,10 +90,10 @@
 </div> 
 
 <!-- Zentraler Ausgabe-, Export- & Teilen-Dialog --> 
-<div id="output-hub-modal" role="dialog" aria-modal="true" aria-labelledby="output-hub-title" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/45 backdrop-blur-sm p-3 sm:p-4 no-print overflow-y-auto"> 
-<div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full my-auto overflow-hidden flex flex-col max-h-[92vh]"> 
+<div id="output-hub-modal" role="dialog" aria-modal="true" aria-labelledby="output-hub-title" class="fixed inset-0 z-[60] hidden items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-sm p-0 sm:p-4 no-print overflow-y-auto"> 
+<div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full sm:my-auto overflow-hidden flex flex-col max-h-[92vh]"> 
 <!-- Dialog-Kopf --> 
-<div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0"> 
+<div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0"> 
 <div class="flex items-center gap-3 min-w-0"> 
 <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0"> 
 <i data-lucide="send" class="w-5 h-5"></i> 
@@ -91,7 +106,7 @@
 <p id="hub-doc-subtitle" class="text-xs text-slate-500 truncate mt-0.5">Prüfen, als Datei speichern oder direkt versenden</p> 
 </div> 
 </div> 
-<button id="close-output-hub-btn" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-soft shrink-0" title="Schließen (Esc)"> 
+<button id="close-output-hub-btn" type="button" class="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-soft shrink-0" title="Schließen (Esc)"> 
 <i data-lucide="x" class="w-5 h-5"></i> 
 </button> 
 </div>
@@ -114,28 +129,28 @@
 <div class="space-y-2.5"> 
 <div class="flex flex-wrap items-center justify-between gap-2"> 
 <span class="text-xs font-bold text-slate-700">Zeitdarstellung für Word &amp; Ausdruck:</span> 
-<label class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 cursor-pointer hover:bg-emerald-100/80 transition-soft select-none"> 
-<input id="hub-toggle-prices" type="checkbox" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-emerald-300" /> 
+<label class="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl bg-emerald-50 border border-emerald-200 cursor-pointer hover:bg-emerald-100/80 transition-soft select-none"> 
+<input id="hub-toggle-prices" type="checkbox" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-emerald-300" /> 
 <span class="text-xs font-semibold text-emerald-900">Preise &amp; Kalkulation einblenden</span> 
 </label> 
 </div> 
 
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="hub-time-mode-group"> 
-<button type="button" data-hub-time-mode="full" class="hub-time-btn flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-soft"> 
+<button type="button" data-hub-time-mode="full" class="hub-time-btn flex items-start gap-2.5 p-3 min-h-[48px] rounded-xl border text-left transition-soft"> 
 <i data-lucide="clock" class="w-4 h-4 mt-0.5 shrink-0"></i> 
 <div> 
 <div class="text-xs font-bold">Start, Ende &amp; Dauer</div> 
 <div class="text-[11px] opacity-80 mt-0.5">Alle Zeitspalten</div> 
 </div> 
 </button> 
-<button type="button" data-hub-time-mode="duration_only" class="hub-time-btn flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-soft"> 
+<button type="button" data-hub-time-mode="duration_only" class="hub-time-btn flex items-start gap-2.5 p-3 min-h-[48px] rounded-xl border text-left transition-soft"> 
 <i data-lucide="timer" class="w-4 h-4 mt-0.5 shrink-0"></i> 
 <div> 
 <div class="text-xs font-bold">Nur Dauer (HH:MM)</div> 
 <div class="text-[11px] opacity-80 mt-0.5">Ohne Start/Ende</div> 
 </div> 
 </button> 
-<button type="button" data-hub-time-mode="none" class="hub-time-btn flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-soft"> 
+<button type="button" data-hub-time-mode="none" class="hub-time-btn flex items-start gap-2.5 p-3 min-h-[48px] rounded-xl border text-left transition-soft"> 
 <i data-lucide="file-check-2" class="w-4 h-4 mt-0.5 shrink-0"></i> 
 <div> 
 <div class="text-xs font-bold">Ohne Zeiten</div> 
@@ -149,8 +164,8 @@
 <div class="space-y-2"> 
 <div class="text-xs font-bold text-slate-700">1. Datei herunterladen oder drucken</div> 
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"> 
-<button id="hub-btn-word" type="button" class="flex flex-col items-start gap-1.5 p-3 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-left transition-soft"> 
-<div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center"> 
+<button id="hub-btn-word" type="button" class="flex items-center sm:flex-col sm:items-start gap-3 sm:gap-1.5 p-3 min-h-[48px] rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-left transition-soft"> 
+<div class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0"> 
 <i data-lucide="file-text" class="w-4 h-4"></i> 
 </div> 
 <div> 
@@ -159,8 +174,8 @@
 </div> 
 </button> 
 
-<button id="hub-btn-excel" type="button" class="flex flex-col items-start gap-1.5 p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-left transition-soft"> 
-<div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center"> 
+<button id="hub-btn-excel" type="button" class="flex items-center sm:flex-col sm:items-start gap-3 sm:gap-1.5 p-3 min-h-[48px] rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-left transition-soft"> 
+<div class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0"> 
 <i data-lucide="sheet" class="w-4 h-4"></i> 
 </div> 
 <div> 
@@ -169,8 +184,8 @@
 </div> 
 </button> 
 
-<button id="hub-btn-print" type="button" class="flex flex-col items-start gap-1.5 p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition-soft"> 
-<div class="w-8 h-8 rounded-lg bg-slate-800 text-white flex items-center justify-center"> 
+<button id="hub-btn-print" type="button" class="flex items-center sm:flex-col sm:items-start gap-3 sm:gap-1.5 p-3 min-h-[48px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-left transition-soft"> 
+<div class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-slate-800 text-white flex items-center justify-center shrink-0"> 
 <i data-lucide="printer" class="w-4 h-4"></i> 
 </div> 
 <div> 
@@ -185,7 +200,7 @@
 <div class="space-y-2.5 pt-1 border-t border-slate-200"> 
 <div class="flex items-center justify-between"> 
 <span class="text-xs font-bold text-slate-700">2. Direkt teilen &amp; versenden</span> 
-<button id="hub-toggle-preview-btn" type="button" class="text-[11px] font-semibold text-brand-700 hover:underline"> 
+<button id="hub-toggle-preview-btn" type="button" class="py-1.5 px-2 text-xs font-semibold text-brand-700 hover:underline"> 
 Text-Vorschau ein-/ausblenden 
 </button> 
 </div> 
@@ -199,26 +214,26 @@ Text-Vorschau ein-/ausblenden
 <i data-lucide="paperclip" class="w-3.5 h-3.5 text-amber-700 shrink-0"></i> 
 <span id="share-attachments-label">Anhänge bereitstellen:</span> 
 </div> 
-<button id="btn-share-download-photos" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-950 bg-amber-200/80 hover:bg-amber-300 transition-soft"> 
+<button id="btn-share-download-photos" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-semibold text-amber-950 bg-amber-200/80 hover:bg-amber-300 transition-soft"> 
 <i data-lucide="download" class="w-3.5 h-3.5"></i> 
 <span>Fotos als .jpg</span> 
 </button> 
 </div> 
 
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2"> 
-<button id="hub-btn-native-share" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-soft"> 
+<button id="hub-btn-native-share" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-soft"> 
 <i data-lucide="share-2" class="w-4 h-4"></i> 
 <span>Teilen-Menü</span> 
 </button> 
-<button id="btn-share-whatsapp" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 hover:bg-emerald-200 transition-soft"> 
+<button id="btn-share-whatsapp" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 hover:bg-emerald-200 transition-soft"> 
 <i data-lucide="message-circle" class="w-4 h-4"></i> 
 <span>WhatsApp</span> 
 </button> 
-<button id="btn-share-mail" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-800 bg-slate-100 border border-slate-200 hover:bg-slate-200 transition-soft"> 
+<button id="btn-share-mail" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-slate-800 bg-slate-100 border border-slate-200 hover:bg-slate-200 transition-soft"> 
 <i data-lucide="mail" class="w-4 h-4"></i> 
 <span>E-Mail</span> 
 </button> 
-<button id="btn-share-copy" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-soft"> 
+<button id="btn-share-copy" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-soft"> 
 <i data-lucide="copy" class="w-4 h-4"></i> 
 <span>Text kopieren</span> 
 </button> 
@@ -227,8 +242,8 @@ Text-Vorschau ein-/ausblenden
 </div> 
 
 <!-- Fußzeile --> 
-<div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0"> 
-<button id="cancel-output-hub-btn" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-soft"> 
+<div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0 pb-safe"> 
+<button id="cancel-output-hub-btn" type="button" class="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-soft"> 
 Schließen 
 </button> 
 </div> 
@@ -248,22 +263,26 @@ Schließen
 </div> 
 </div> 
 <div class="mt-6 flex justify-end gap-2.5"> 
-<button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-soft"> 
+<button id="confirm-cancel-btn" type="button" class="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-soft"> 
 Abbrechen 
 </button> 
-<button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-soft"> 
+<button id="confirm-ok-btn" type="button" class="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-soft"> 
 Bestätigen 
 </button> 
 </div> 
 </div> 
 </div> 
 
-<!-- Slide-Over Drawer 1: Gespeicherte Nachweise (Archiv) --> 
+<!-- Slide-Over Drawer / Bottom-Sheet 1: Gespeicherte Nachweise (Archiv) --> 
 <div id="history-drawer" role="dialog" aria-modal="true" aria-labelledby="history-drawer-title" class="fixed inset-0 z-50 hidden no-print"> 
 <div id="history-backdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"></div> 
 
-<aside class="fixed inset-y-0 right-0 max-w-xl w-full bg-white shadow-2xl border-l border-slate-200 flex flex-col z-10"> 
-<div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50"> 
+<aside class="fixed inset-x-0 bottom-0 top-10 sm:top-0 sm:left-auto sm:inset-y-0 sm:right-0 sm:max-w-xl w-full rounded-t-2xl sm:rounded-none bg-white shadow-2xl border-t sm:border-t-0 sm:border-l border-slate-200 flex flex-col z-10 overflow-hidden"> 
+<!-- Griffleiste für Mobil-Bottom-Sheet -->
+<div class="sm:hidden flex justify-center pt-2 pb-1 bg-slate-50">
+  <span class="w-10 h-1 rounded-full bg-slate-300"></span>
+</div>
+<div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50"> 
 <div class="flex items-center gap-3"> 
 <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center"> 
 <i data-lucide="folder-open" class="w-5 h-5"></i> 
@@ -273,7 +292,7 @@ Bestätigen
 <p class="text-xs text-slate-500">Archiv filtern, prüfen &amp; direkt ausgeben</p> 
 </div> 
 </div> 
-<button id="close-history-btn" type="button" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Schließen (Esc)"> 
+<button id="close-history-btn" type="button" class="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Schließen (Esc)"> 
 <i data-lucide="x" class="w-5 h-5"></i> 
 </button> 
 </div> 
@@ -281,24 +300,24 @@ Bestätigen
 <div class="p-3.5 sm:p-4 border-b border-slate-200 bg-white space-y-2.5"> 
 <div class="relative"> 
 <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i> 
-<input id="history-search" type="text" placeholder="Nach Kunde, Projekt, Datum oder Beleg-Nr. suchen..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="history-search" type="text" placeholder="Nach Kunde, Projekt, Datum oder Beleg-Nr. suchen..." class="w-full min-h-[44px] pl-10 pr-4 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 
-<!-- Schnellfilter-Chips --> 
-<div id="history-filter-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"> 
-<button type="button" data-hist-filter="all" class="hist-filter-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-600 text-white border border-brand-600 shrink-0 transition-soft"> 
+<!-- Schnellfilter-Chips (vergrößerte Touch-Fläche) --> 
+<div id="history-filter-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"> 
+<button type="button" data-hist-filter="all" class="hist-filter-chip px-3 py-2 min-h-[38px] rounded-xl text-xs font-semibold bg-brand-600 text-white border border-brand-600 shrink-0 transition-soft"> 
 Alle 
 </button> 
-<button type="button" data-hist-filter="unsigned" class="hist-filter-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
+<button type="button" data-hist-filter="unsigned" class="hist-filter-chip px-3 py-2 min-h-[38px] rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
 Offen (ohne Unterschrift) 
 </button> 
-<button type="button" data-hist-filter="signed" class="hist-filter-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
+<button type="button" data-hist-filter="signed" class="hist-filter-chip px-3 py-2 min-h-[38px] rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
 Unterschrieben 
 </button> 
-<button type="button" data-hist-filter="photos" class="hist-filter-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
+<button type="button" data-hist-filter="photos" class="hist-filter-chip px-3 py-2 min-h-[38px] rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
 Mit Fotos 
 </button> 
-<button type="button" data-hist-filter="month" class="hist-filter-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
+<button type="button" data-hist-filter="month" class="hist-filter-chip px-3 py-2 min-h-[38px] rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 shrink-0 transition-soft"> 
 Aktueller Monat 
 </button> 
 </div> 
@@ -312,21 +331,25 @@ Aktueller Monat
 
 <div id="history-list" class="p-3.5 sm:p-4 overflow-y-auto flex-1 space-y-2.5 bg-slate-50/60"></div> 
 
-<div class="px-5 py-3.5 border-t border-slate-200 bg-white flex items-center justify-between text-xs text-slate-500"> 
+<div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-white flex items-center justify-between gap-3 text-xs text-slate-500 pb-safe"> 
 <span id="history-count">0 Nachweise gespeichert</span> 
-<button id="close-history-footer-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-soft"> 
+<button id="close-history-footer-btn" type="button" class="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-soft"> 
 Schließen 
 </button> 
 </div> 
 </aside> 
 </div> 
 
-<!-- Slide-Over Drawer 2: Kunden- & Projektverwaltung (Stammdaten & Sicherung) --> 
+<!-- Slide-Over Drawer / Bottom-Sheet 2: Kunden- & Projektverwaltung (Stammdaten & Sicherung) --> 
 <div id="masterdata-drawer" role="dialog" aria-modal="true" aria-labelledby="masterdata-drawer-title" class="fixed inset-0 z-50 hidden no-print"> 
 <div id="masterdata-backdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"></div> 
 
-<aside class="fixed inset-y-0 right-0 max-w-2xl w-full bg-white shadow-2xl border-l border-slate-200 flex flex-col z-10"> 
-<div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50"> 
+<aside class="fixed inset-x-0 bottom-0 top-10 sm:top-0 sm:left-auto sm:inset-y-0 sm:right-0 sm:max-w-2xl w-full rounded-t-2xl sm:rounded-none bg-white shadow-2xl border-t sm:border-t-0 sm:border-l border-slate-200 flex flex-col z-10 overflow-hidden"> 
+<!-- Griffleiste für Mobil-Bottom-Sheet -->
+<div class="sm:hidden flex justify-center pt-2 pb-1 bg-slate-50">
+  <span class="w-10 h-1 rounded-full bg-slate-300"></span>
+</div>
+<div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50"> 
 <div class="flex items-center gap-3"> 
 <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center"> 
 <i data-lucide="book-user" class="w-5 h-5"></i> 
@@ -336,39 +359,39 @@ Schließen
 <p class="text-xs text-slate-500">Kunden, Projekte, Belegnummern und JSON-Backup</p> 
 </div> 
 </div> 
-<button id="close-masterdata-btn" type="button" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Schließen (Esc)"> 
+<button id="close-masterdata-btn" type="button" class="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Schließen (Esc)"> 
 <i data-lucide="x" class="w-5 h-5"></i> 
 </button> 
 </div> 
 
-<div class="px-3 sm:px-5 pt-2.5 bg-white border-b border-slate-200 flex overflow-x-auto no-scrollbar whitespace-nowrap gap-1 sm:gap-2"> 
-<button type="button" data-md-tab="customers" class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-semibold border-b-2 border-brand-600 text-brand-700 transition-soft"> 
+<div class="px-3 sm:px-5 pt-2 bg-white border-b border-slate-200 flex overflow-x-auto no-scrollbar whitespace-nowrap gap-1.5 sm:gap-2"> 
+<button type="button" data-md-tab="customers" class="md-tab-btn px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-semibold border-b-2 border-brand-600 text-brand-700 transition-soft"> 
 <span class="sm:hidden">Kunde</span><span class="hidden sm:inline">Kunden</span> (<span id="md-count-customers">0</span>) 
 </button> 
-<button type="button" data-md-tab="projects" class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
+<button type="button" data-md-tab="projects" class="md-tab-btn px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
 <span class="sm:hidden">Proj</span><span class="hidden sm:inline">Projekte</span> (<span id="md-count-projects">0</span>) 
 </button> 
-<button type="button" data-md-tab="company" class="md-tab-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
+<button type="button" data-md-tab="company" class="md-tab-btn inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
 <i data-lucide="building" class="w-3.5 h-3.5 text-brand-600"></i> 
 <span>Firma</span> 
 </button> 
-<button type="button" data-md-tab="billing" class="md-tab-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
+<button type="button" data-md-tab="billing" class="md-tab-btn inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
 <i data-lucide="euro" class="w-3.5 h-3.5 text-emerald-600"></i> 
 <span class="sm:hidden">Std</span><span class="hidden sm:inline">Stundensätze</span> 
 </button> 
 <button type="button" 
 data-md-tab="numbering" 
-class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
+class="md-tab-btn px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
 <span class="sm:hidden">BelNr</span><span class="hidden sm:inline">Beleg-Nr.</span> 
 </button> 
-<button type="button" data-md-tab="backup" class="md-tab-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
+<button type="button" data-md-tab="backup" class="md-tab-btn inline-flex items-center gap-1.5 px-3 py-2.5 min-h-[42px] text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-soft"> 
 <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i> 
 <span>Sicherung</span> 
 </button> 
 
 </div> 
 
-<div class="flex-1 overflow-y-auto p-5 bg-slate-50/60 space-y-5"> 
+<div class="flex-1 overflow-y-auto p-4 sm:p-5 bg-slate-50/60 space-y-5"> 
 <!-- TAB 1: KUNDENSTAMM --> 
 <div id="md-panel-customers" class="space-y-4"> 
 <form id="form-md-customer" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3"> 
@@ -380,27 +403,27 @@ class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-tra
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Kundenname / Firma *</label> 
-<input id="md-cust-name" type="text" required placeholder="z. B. Musterbau GmbH" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="md-cust-name" type="text" required placeholder="z. B. Musterbau GmbH" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Standard-Projekt (optional)</label> 
-<input id="md-cust-default-proj" type="text" placeholder="z. B. Wartungsvertrag 2026" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="md-cust-default-proj" type="text" placeholder="z. B. Wartungsvertrag 2026" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div class="sm:col-span-2"> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Einsatzort / Adresse</label> 
-<textarea id="md-cust-address" rows="1" placeholder="Straße, Hausnummer, PLZ, Ort" class="auto-grow w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"></textarea> 
+<textarea id="md-cust-address" rows="1" placeholder="Straße, Hausnummer, PLZ, Ort" class="auto-grow w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"></textarea> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Abweichender Stundensatz € netto (optional)</label> 
-<input id="md-cust-rate" type="number" step="0.01" min="0" placeholder="Leer = Standard-Stundensatz" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="md-cust-rate" type="number" step="0.01" min="0" placeholder="Leer = Standard-Stundensatz" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Notiz / Ansprechpartner (optional)</label> 
-<input id="md-cust-note" type="text" placeholder="z. B. Hausmeister Herr Weber, Tel. 0171..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="md-cust-note" type="text" placeholder="z. B. Hausmeister Herr Weber, Tel. 0171..." class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 </div> 
 <div class="flex justify-end pt-1"> 
-<button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
+<button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
 <i data-lucide="save" class="w-4 h-4"></i> 
 <span id="md-cust-submit-label">Kunde speichern</span> 
 </button> 
@@ -409,7 +432,7 @@ class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-tra
 
 <div class="relative"> 
 <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i> 
-<input id="md-cust-search" type="text" placeholder="Kunden filtern..." class="w-full pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="md-cust-search" type="text" placeholder="Kunden filtern..." class="w-full min-h-[44px] pl-10 pr-4 py-2 text-base sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 
 <div id="md-customer-list" class="space-y-2.5"></div> 
@@ -426,19 +449,19 @@ class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-tra
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Projektbezeichnung / Auftrags-Nr. *</label> 
-<input id="md-proj-name" type="text" required placeholder="z. B. Sanierung Altbau EG / BV-2026" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="md-proj-name" type="text" required placeholder="z. B. Sanierung Altbau EG / BV-2026" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Zugeordneter Kunde (optional)</label> 
-<input id="md-proj-customer" type="text" list="list-kunden" placeholder="Kundenname..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="md-proj-customer" type="text" list="list-kunden" placeholder="Kundenname..." class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div class="sm:col-span-2"> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Abweichender Einsatzort / Baustellenadresse (optional)</label> 
-<textarea id="md-proj-address" rows="1" placeholder="Falls abweichend von der Kundenadresse..." class="auto-grow w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"></textarea> 
+<textarea id="md-proj-address" rows="1" placeholder="Falls abweichend von der Kundenadresse..." class="auto-grow w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"></textarea> 
 </div> 
 </div> 
 <div class="flex justify-end pt-1"> 
-<button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
+<button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
 <i data-lucide="save" class="w-4 h-4"></i> 
 <span id="md-proj-submit-label">Projekt speichern</span> 
 </button> 
@@ -447,7 +470,7 @@ class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-tra
 
 <div class="relative"> 
 <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i> 
-<input id="md-proj-search" type="text" placeholder="Projekte filtern..." class="w-full pl-10 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="md-proj-search" type="text" placeholder="Projekte filtern..." class="w-full min-h-[44px] pl-10 pr-4 py-2 text-base sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 
 <div id="md-project-list" class="space-y-2.5"></div> 
@@ -455,7 +478,7 @@ class="md-tab-btn px-3 py-2 text-xs sm:text-sm font-medium border-b-2 border-tra
 
 <!-- TAB: FIRMA & LOGO --> 
 <div id="md-panel-company" class="hidden space-y-4"> 
-<form id="form-md-company" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
+<form id="form-md-company" class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
 <div> 
 <h3 class="text-sm font-bold text-slate-900">Firmendaten &amp; Briefkopf</h3> 
 <p class="text-xs text-slate-500 mt-1"> 
@@ -476,11 +499,11 @@ Diese Angaben erscheinen im App-Header, auf dem DIN-A4-Ausdruck sowie im Excel- 
 </div> 
 <div class="flex flex-wrap items-center gap-2 shrink-0"> 
 <input id="input-comp-logo" type="file" accept="image/*" class="hidden" /> 
-<button id="btn-upload-comp-logo" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft"> 
+<button id="btn-upload-comp-logo" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft"> 
 <i data-lucide="image-plus" class="w-3.5 h-3.5"></i> 
 <span>Eigenes Logo wählen</span> 
 </button> 
-<button id="btn-reset-comp-logo" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-soft" title="Eigenes Bild entfernen und Standard-Signet nutzen"> 
+<button id="btn-reset-comp-logo" type="button" class="hidden inline-flex items-center gap-1 px-3 py-2 min-h-[40px] rounded-xl text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-soft" title="Eigenes Bild entfernen und Standard-Signet nutzen"> 
 <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> 
 <span>Standard</span> 
 </button> 
@@ -490,39 +513,39 @@ Diese Angaben erscheinen im App-Header, auf dem DIN-A4-Ausdruck sowie im Excel- 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"> 
 <div class="sm:col-span-2"> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Firmenname *</label> 
-<input id="comp-name" type="text" required placeholder="z. B. Schreinerei Edwin Felten" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-name" type="text" required placeholder="z. B. Schreinerei Edwin Felten" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div class="sm:col-span-2"> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Straße &amp; Hausnummer</label> 
-<input id="comp-street" type="text" placeholder="Auf der Redoute 8" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-street" type="text" placeholder="Auf der Redoute 8" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">PLZ &amp; Ort</label> 
-<input id="comp-city" type="text" placeholder="D - 54296 Trier-Kernscheid" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-city" type="text" placeholder="D - 54296 Trier-Kernscheid" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">E-Mail</label> 
-<input id="comp-email" type="email" placeholder="Schreinerei-Felten@t-online.de" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-email" type="email" placeholder="Schreinerei-Felten@t-online.de" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Telefon</label> 
-<input id="comp-phone" type="text" placeholder="+49(0)651-16770" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-phone" type="text" placeholder="+49(0)651-16770" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Mobil</label> 
-<input id="comp-mobile" type="text" placeholder="+49(0)171-6998550" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-mobile" type="text" placeholder="+49(0)171-6998550" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div class="sm:col-span-2"> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Zusatzzeile (optional, z. B. USTD-ID-Nr. DE 309493189 / www.schreinerei-felten.com )</label> 
-<input id="comp-extra" type="text" placeholder="USTD-ID-Nr. DE 309493189 St. Nr. Finanzamt: 4204031668" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="comp-extra" type="text" placeholder="USTD-ID-Nr. DE 309493189 St. Nr. Finanzamt: 4204031668" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 </div> 
 
-<div class="flex items-center justify-between pt-1"> 
-<button id="btn-restore-felten-defaults" type="button" class="text-xs font-medium text-slate-500 hover:text-brand-700 underline"> 
+<div class="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-1"> 
+<button id="btn-restore-felten-defaults" type="button" class="text-xs font-medium text-slate-500 hover:text-brand-700 underline py-2"> 
 Standardwerte (Schreinerei Edwin Felten) wiederherstellen 
 </button> 
-<button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
+<button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
 <i data-lucide="save" class="w-4 h-4"></i> 
 <span>Firmendaten speichern</span> 
 </button> 
@@ -532,7 +555,7 @@ Standardwerte (Schreinerei Edwin Felten) wiederherstellen
 
 <!-- TAB: STUNDENSÄTZE & ABRECHNUNG --> 
 <div id="md-panel-billing" class="hidden space-y-4"> 
-<form id="form-md-billing" class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
+<form id="form-md-billing" class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
 <div> 
 <h3 class="text-sm font-bold text-slate-900">Verrechnungssätze nach Qualifikation, Anfahrt &amp; MwSt.</h3> 
 <p class="text-xs text-slate-500 mt-1"> 
@@ -548,20 +571,20 @@ Hinterlege die Stundensätze pro Qualifikationsstufe (Meister, Geselle, Auszubil
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"> 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Meister (€ / Std.)</label> 
-<input id="bill-rate-meister" type="number" step="0.01" min="0" placeholder="65,00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-meister" type="number" step="0.01" min="0" placeholder="65,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Geselle (€ / Std.)</label> 
-<input id="bill-rate-geselle" type="number" step="0.01" min="0" placeholder="50,00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-geselle" type="number" step="0.01" min="0" placeholder="50,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Auszubildender (€ / Std.)</label> 
-<input id="bill-rate-azubi" type="number" step="0.01" min="0" placeholder="40,00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-azubi" type="number" step="0.01" min="0" placeholder="40,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-700 mb-1">Pauschale (€)</label> 
-<input id="bill-rate-pauschale" type="number" step="0.01" min="0" placeholder="25,00" class="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-rate-pauschale" type="number" step="0.01" min="0" placeholder="25,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 </div> 
 </div> 
@@ -569,7 +592,7 @@ Hinterlege die Stundensätze pro Qualifikationsstufe (Meister, Geselle, Auszubil
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5"> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Umsatzsteuer (MwSt. %)</label> 
-<select id="bill-vat-rate" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"> 
+<select id="bill-vat-rate" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"> 
 <option value="19">19 % Regelsteuersatz</option> 
 <option value="7">7 % ermäßigt</option> 
 <option value="0">0 % (z. B. § 13b UStG / Kleinunternehmer)</option> 
@@ -577,17 +600,17 @@ Hinterlege die Stundensätze pro Qualifikationsstufe (Meister, Geselle, Auszubil
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Anfahrtspauschale (€ netto)</label> 
-<input id="bill-travel-flat" type="number" step="0.01" min="0" placeholder="25,00" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-travel-flat" type="number" step="0.01" min="0" placeholder="25,00" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Kilometerpauschale (€ netto / km)</label> 
-<input id="bill-km-rate" type="number" step="0.01" min="0" placeholder="0,50" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="bill-km-rate" type="number" step="0.01" min="0" placeholder="0,50" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 </div> 
 
-<div class="pt-1 flex flex-wrap items-center justify-between gap-2"> 
+<div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2"> 
 <span class="text-[11px] text-slate-500">Die hinterlegten Qualifikations-Sätze werden automatisch je Position berechnet.</span> 
-<button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
+<button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
 <i data-lucide="save" class="w-4 h-4"></i> 
 <span>Sätze speichern</span> 
 </button> 
@@ -597,7 +620,7 @@ Hinterlege die Stundensätze pro Qualifikationsstufe (Meister, Geselle, Auszubil
 
 <!-- TAB 3: BELEGNUMMERN-KREIS --> 
 <div id="md-panel-numbering" class="hidden space-y-4"> 
-<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
+<div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
 <div> 
 <h3 class="text-sm font-bold text-slate-900">Fortlaufende Belegnummern konfigurieren</h3> 
 <p class="text-xs text-slate-500 mt-1"> 
@@ -608,15 +631,15 @@ Beim Anlegen eines neuen Leistungsnachweises wird automatisch die nächste freie
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3"> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Präfix</label> 
-<input id="num-prefix" type="text" placeholder="z. B. 2026-" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
+<input id="num-prefix" type="text" placeholder="z. B. 2026-" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Nächste laufende Nr.</label> 
-<input id="num-next" type="number" min="1" step="1" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="num-next" type="number" min="1" step="1" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 <div> 
 <label class="block text-xs font-semibold text-slate-600 mb-1">Stellen (auffüllen mit 0)</label> 
-<select id="num-pad" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"> 
+<select id="num-pad" class="w-full min-h-[44px] px-3 py-2 text-base sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500"> 
 <option value="3">3-stellig (001)</option> 
 <option value="4">4-stellig (0001)</option> 
 <option value="5">5-stellig (00001)</option> 
@@ -629,13 +652,13 @@ Beim Anlegen eines neuen Leistungsnachweises wird automatisch die nächste freie
 <div class="text-xs text-slate-600"> 
 Vorschau nächste Nummer: <strong id="num-preview" class="text-sm font-mono font-bold text-brand-700 ml-1">2026-001</strong> 
 </div> 
-<button id="btn-apply-num-to-current" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-700 bg-white border border-brand-200 hover:bg-brand-100 transition-soft"> 
+<button id="btn-apply-num-to-current" type="button" class="px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-brand-700 bg-white border border-brand-200 hover:bg-brand-100 transition-soft"> 
 Auf aktuellen Nachweis anwenden 
 </button> 
 </div> 
 
 <div class="flex justify-end"> 
-<button id="btn-save-numbering" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
+<button id="btn-save-numbering" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 transition-soft"> 
 <i data-lucide="check" class="w-4 h-4"></i> 
 <span>Einstellungen speichern</span> 
 </button> 
@@ -678,7 +701,7 @@ Auf aktuellen Nachweis anwenden
 </div> 
 </div> 
 
-<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3.5"> 
+<div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-3.5"> 
 <div> 
 <h3 class="text-sm font-bold text-slate-900">1. Sicherungsdatei herunterladen (Export)</h3> 
 <p class="text-xs text-slate-500 mt-1"> 
@@ -687,7 +710,7 @@ Speichere deine Daten als JSON-Datei auf deinem Gerät, um sie vor Browser-Berei
 </div> 
 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"> 
-<button id="btn-export-masterdata-only" type="button" class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-brand-50/60 hover:border-brand-300 text-left transition-soft"> 
+<button id="btn-export-masterdata-only" type="button" class="flex items-start gap-3 p-3.5 min-h-[56px] rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-brand-50/60 hover:border-brand-300 text-left transition-soft"> 
 <div class="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center shrink-0 mt-0.5"> 
 <i data-lucide="book-user" class="w-4 h-4"></i> 
 </div> 
@@ -697,7 +720,7 @@ Speichere deine Daten als JSON-Datei auf deinem Gerät, um sie vor Browser-Berei
 </div> 
 </button> 
 
-<button id="btn-export-full-backup" type="button" class="flex items-start gap-3 p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 hover:border-emerald-300 text-left transition-soft"> 
+<button id="btn-export-full-backup" type="button" class="flex items-start gap-3 p-3.5 min-h-[56px] rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 hover:border-emerald-300 text-left transition-soft"> 
 <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5"> 
 <i data-lucide="database-backup" class="w-4 h-4"></i> 
 </div> 
@@ -709,7 +732,7 @@ Speichere deine Daten als JSON-Datei auf deinem Gerät, um sie vor Browser-Berei
 </div> 
 </div> 
 
-<div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
+<div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"> 
 <div> 
 <h3 class="text-sm font-bold text-slate-900">2. Sicherung wiederherstellen (Import)</h3> 
 <p class="text-xs text-slate-500 mt-1"> 
@@ -720,7 +743,7 @@ Wähle eine zuvor exportierte <code class="px-1 py-0.5 bg-slate-100 rounded text
 <div class="space-y-2"> 
 <label class="block text-xs font-semibold text-slate-600">Import-Verhalten wählen:</label> 
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"> 
-<label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-soft"> 
+<label class="flex items-start gap-2.5 p-3 min-h-[52px] rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-soft"> 
 <input type="radio" name="backup-import-mode" value="merge" checked class="mt-0.5 text-brand-600 focus:ring-brand-500" /> 
 <div> 
 <div class="text-xs font-bold text-slate-800">Zusammenführen (Ergänzen)</div> 
@@ -728,7 +751,7 @@ Wähle eine zuvor exportierte <code class="px-1 py-0.5 bg-slate-100 rounded text
 </div> 
 </label> 
 
-<label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-soft"> 
+<label class="flex items-start gap-2.5 p-3 min-h-[52px] rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-soft"> 
 <input type="radio" name="backup-import-mode" value="replace" class="mt-0.5 text-rose-600 focus:ring-rose-500" /> 
 <div> 
 <div class="text-xs font-bold text-slate-800">Komplett ersetzen</div> 
@@ -740,7 +763,7 @@ Wähle eine zuvor exportierte <code class="px-1 py-0.5 bg-slate-100 rounded text
 
 <div class="pt-1"> 
 <input id="input-backup-file" type="file" accept=".json,application/json" class="hidden" /> 
-<button id="btn-trigger-import-backup" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 shadow-sm transition-soft"> 
+<button id="btn-trigger-import-backup" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 shadow-sm transition-soft"> 
 <i data-lucide="upload" class="w-4 h-4"></i> 
 <span>JSON-Sicherungsdatei auswählen &amp; einspielen...</span> 
 </button> 
@@ -748,41 +771,41 @@ Wähle eine zuvor exportierte <code class="px-1 py-0.5 bg-slate-100 rounded text
 </div> 
 </div> 
 
-<div class="px-5 py-3.5 border-t border-slate-200 bg-white flex items-center justify-between text-xs text-slate-500"> 
-<span>Stammdaten werden offline &amp; über die Cloud synchronisiert</span> 
-<button id="close-masterdata-footer-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-soft"> 
+<div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-white flex items-center justify-between gap-3 text-xs text-slate-500 pb-safe"> 
+<span class="truncate">Offline &amp; Cloud synchronisiert</span> 
+<button id="close-masterdata-footer-btn" type="button" class="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-soft shrink-0"> 
 Schließen 
 </button> 
 </div> 
 </aside> 
 </div> 
 
-<!-- Top-Header (kompakt auf Mobilgeräten, voll auf Desktop) --> 
+<!-- Top-Header (auf Handy schlank und ohne doppelte Speicher-Buttons) --> 
 <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm no-print"> 
-<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex items-center justify-between gap-3"> 
+<div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-3 flex items-center justify-between gap-2 sm:gap-3"> 
 <!-- Links: Marke, Titel & kompakte Status-Badges --> 
-<div class="flex items-center gap-2.5 sm:gap-3 min-w-0"> 
-<button id="btn-header-logo-click" type="button" title="Firmendaten & Logo bearbeiten" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-sm overflow-hidden p-1 hover:border-brand-300 transition-soft shrink-0"> 
+<div class="flex items-center gap-2 sm:gap-3 min-w-0"> 
+<button id="btn-header-logo-click" type="button" title="Firmendaten & Logo bearbeiten" class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-sm overflow-hidden p-1 hover:border-brand-300 transition-soft shrink-0"> 
 <div id="app-header-logo-container" class="w-full h-full flex items-center justify-center"></div> 
 </button> 
 <div class="min-w-0"> 
 <div class="flex items-center gap-1.5 sm:gap-2"> 
 <h1 class="text-sm sm:text-lg font-bold text-slate-900 tracking-tight truncate">Leistungsnachweis</h1> 
-<span id="header-doc-id-badge" class="px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">2026-001</span> 
+<span id="header-doc-id-badge" class="px-1.5 sm:px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">2026-001</span> 
 <span id="save-status-badge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0"> 
 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 
 Entwurf 
 </span> 
-<button id="cloud-sync-badge" type="button" title="Firebase Cloud-Synchronisation (Klicken für manuellen Abgleich)" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200/70 transition-soft shrink-0"> 
+<button id="cloud-sync-badge" type="button" title="Firebase Cloud-Synchronisation (Klicken für manuellen Abgleich)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200/70 transition-soft shrink-0"> 
 <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> 
-<span id="cloud-sync-text">Cloud: Verbinde...</span> 
+<span id="cloud-sync-text" class="max-w-[76px] sm:max-w-none truncate">Cloud: Verbinde...</span> 
 </button> 
 </div> 
 <p id="app-header-company-subtitle" class="text-xs font-medium text-slate-500 hidden sm:block truncate mt-0.5">Schreinerei Edwin Felten • Trier-Kernscheid</p> 
 </div> 
 </div> 
 
-<!-- Kompakte Mobil-Steuerung (< lg) --> 
+<!-- Kompakte Mobil-Steuerung (< lg) – doppelter Speicher-Button entfernt für mehr Platz --> 
 <div class="flex lg:hidden items-center gap-1.5 shrink-0"> 
 <button id="btn-mobile-top-new" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-700 bg-white border border-slate-200 active:scale-95 transition-soft" title="Neuer Nachweis"> 
 <i data-lucide="file-plus-2" class="w-4 h-4 text-slate-600"></i> 
@@ -793,10 +816,6 @@ Entwurf
 <span id="mobile-history-badge" class="px-1.5 py-0.5 text-[11px] font-bold rounded-md bg-brand-50 text-brand-700 border border-brand-200">0</span> 
 </button> 
 
-<button id="btn-mobile-top-save" type="button" class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-white bg-brand-600 active:scale-95 shadow-sm transition-soft" title="Speichern"> 
-<i data-lucide="save" class="w-4 h-4"></i> 
-</button> 
-
 <div class="relative"> 
 <button id="btn-mobile-more-menu" type="button" aria-expanded="false" class="relative inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-700 bg-slate-100 border border-slate-200 active:scale-95 transition-soft" title="Weitere Aktionen &amp; Exporte"> 
 <i data-lucide="more-vertical" class="w-5 h-5"></i> 
@@ -805,40 +824,40 @@ Entwurf
 
 <div id="mobile-more-dropdown" class="hidden fixed right-3 top-14 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 py-2 z-50 divide-y divide-slate-100"> 
 <div class="px-2 py-1 space-y-0.5"> 
-<button type="button" data-mobile-menu-action="next-day" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-brand-700 hover:bg-brand-50 text-left"> 
+<button type="button" data-mobile-menu-action="next-day" class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-medium text-brand-700 hover:bg-brand-50 text-left"> 
 <i data-lucide="calendar-plus" class="w-4 h-4 text-brand-600"></i> 
 <span>Folgetag anlegen</span> 
 </button> 
-<button type="button" data-mobile-menu-action="masterdata" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 text-left"> 
+<button type="button" data-mobile-menu-action="masterdata" class="w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 text-left"> 
 <span class="flex items-center gap-3"> 
 <i data-lucide="book-user" class="w-4 h-4 text-brand-600"></i> 
 <span>Stammdaten &amp; Backup</span> 
 </span> 
 <span id="mobile-menu-warn-pill" class="hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">80%+</span> 
 </button> 
-<a href="https://github.com/wernerprim-ship-it/Baustelle/wiki" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 text-left"> 
+<a href="https://github.com/wernerprim-ship-it/Stundenzettel/blob/main/anwenderhandbuch.md" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 text-left"> 
 <i data-lucide="help-circle" class="w-4 h-4 text-brand-600"></i> 
 <span>Hilfe &amp; Anleitung</span> 
 </a> 
 </div> 
 <div class="px-2 py-1 space-y-0.5"> 
-<button type="button" data-mobile-menu-action="word" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-blue-800 hover:bg-blue-50 text-left"> 
+<button type="button" data-mobile-menu-action="word" class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-blue-800 hover:bg-blue-50 text-left"> 
 <i data-lucide="file-text" class="w-4 h-4 text-blue-700"></i> 
 <span>Word-Datei (.docx)</span> 
 </button> 
-<button type="button" data-mobile-menu-action="excel" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-800 hover:bg-emerald-50 text-left"> 
+<button type="button" data-mobile-menu-action="excel" class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-emerald-800 hover:bg-emerald-50 text-left"> 
 <i data-lucide="sheet" class="w-4 h-4 text-emerald-700"></i> 
 <span>Excel-Datei (.xlsx)</span> 
 </button> 
-<button type="button" data-mobile-menu-action="share" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-brand-700 hover:bg-brand-50 text-left"> 
+<button type="button" data-mobile-menu-action="share" class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-brand-700 hover:bg-brand-50 text-left"> 
 <i data-lucide="share-2" class="w-4 h-4 text-brand-600"></i> 
 <span>Teilen (WhatsApp / Mail)</span> 
 </button> 
-<button type="button" data-mobile-menu-action="print" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 text-left"> 
+<button type="button" data-mobile-menu-action="print" class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 text-left"> 
 <i data-lucide="printer" class="w-4 h-4 text-slate-600"></i> 
 <span>DIN-A4 Drucken / PDF</span> 
 </button> 
-<button type="button" data-mobile-menu-action="output-hub" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-brand-800 bg-brand-50/60 hover:bg-brand-100/70 text-left"> 
+<button type="button" data-mobile-menu-action="output-hub" class="w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-brand-800 bg-brand-50/60 hover:bg-brand-100/70 text-left"> 
 <i data-lucide="check-circle-2" class="w-4 h-4 text-brand-600"></i> 
 <span>Ausgabe-Center &amp; Check</span> 
 </button> 
@@ -958,7 +977,7 @@ Entwurf
 <span id="storage-header-warn-dot" class="hidden w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white" title="Offline-Speicher zu über 80 % belegt – Sicherung empfohlen"></span> 
 </button> 
 
-<a href="https://github.com/wernerprim-ship-it/Baustelle/wiki" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-soft"
+<a href="https://github.com/wernerprim-ship-it/Stundenzettel/blob/main/anwenderhandbuch.md" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-soft"
  title="Bedienungsanleitung im Wiki öffnen"> 
 <i data-lucide="help-circle" class="w-4 h-4 text-brand-600"></i> 
 <span>Hilfe</span> 
@@ -968,10 +987,10 @@ Entwurf
 </header> 
 
 <!-- Hauptbereich --> 
-<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5"> 
+<main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5"> 
 
-<!-- Kompakte Sektionen-Schnellwahl (reduziert Scrollen auf Smartphone & Tablet) --> 
-<nav aria-label="Sektionen-Schnellwahl" class="sticky top-14 sm:top-16 z-20 -mx-1 px-1 py-1.5 bg-slate-100/95 backdrop-blur-md border-b border-slate-200/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar no-print"> 
+<!-- Desktop-Sektionen-Schnellwahl (auf Mobilgeräten in der unteren Daumenleiste untergebracht, um oben Platz zu sparen) --> 
+<nav aria-label="Sektionen-Schnellwahl" class="hidden lg:flex sticky top-16 z-20 -mx-1 px-1 py-1.5 bg-slate-100/95 backdrop-blur-md border-b border-slate-200/80 items-center gap-1.5 overflow-x-auto no-scrollbar no-print"> 
 <button type="button" data-jump-section="section-order" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:border-brand-300 hover:text-brand-700 shadow-2xs shrink-0 transition-soft"> 
 <span class="w-4 h-4 rounded-md bg-brand-50 text-brand-700 flex items-center justify-center text-[10px] font-bold">1</span> 
 <span>Auftrag</span> 
@@ -1027,8 +1046,8 @@ Entwurf
 </div> 
 
 <!-- Sektion 1: Auftragsinformationen --> 
-<section id="section-order" class="scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
-<div id="header-toggle-bar" class="px-5 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 transition-soft select-none"> 
+<section id="section-order" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
+<div id="header-toggle-bar" class="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 transition-soft select-none"> 
 <div class="flex items-center gap-2.5 min-w-0"> 
 <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center text-xs font-bold shrink-0 no-print">1</span> 
 <h2 class="text-sm sm:text-base font-bold text-slate-900 shrink-0">Auftragsinformationen</h2> 
@@ -1038,7 +1057,7 @@ Kein Kunde angegeben
 </div> 
 
 <div class="flex items-center gap-2 shrink-0"> 
-<button id="btn-quick-open-customers" type="button" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition-soft no-print" title="Kunde oder Projekt aus Stammdaten wählen"> 
+<button id="btn-quick-open-customers" type="button" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition-soft no-print" title="Kunde oder Projekt aus Stammdaten wählen"> 
 <i data-lucide="book-user" class="w-3.5 h-3.5"></i> 
 <span>Aus Stammdaten</span> 
 </button> 
@@ -1046,7 +1065,7 @@ Kein Kunde angegeben
 <i data-lucide="calendar" class="w-3.5 h-3.5 text-brand-600 no-print"></i> 
 <span id="display-german-date">--.--.----</span> 
 </span> 
-<button id="btn-toggle-header" type="button" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft no-print" title="Auftragsdaten ein-/ausklappen"> 
+<button id="btn-toggle-header" type="button" class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft no-print" title="Auftragsdaten ein-/ausklappen"> 
 <i id="header-chevron-icon" data-lucide="chevron-up" class="w-4 h-4"></i> 
 </button> 
 </div> 
@@ -1059,8 +1078,8 @@ Kein Kunde angegeben
 <label for="input-kunde" class="block text-xs font-semibold uppercase tracking-wider text-slate-600"> 
 Kunde / Auftraggeber <span class="text-rose-500 no-print">*</span> 
 </label> 
-<button id="btn-mobile-pick-customer" type="button" class="sm:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-brand-700 bg-brand-50 border border-brand-200 no-print"> 
-<i data-lucide="book-user" class="w-3 h-3"></i> 
+<button id="btn-mobile-pick-customer" type="button" class="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 no-print"> 
+<i data-lucide="book-user" class="w-3.5 h-3.5"></i> 
 <span>Stammdaten</span> 
 </button> 
 </div> 
@@ -1126,7 +1145,7 @@ class="auto-grow w-full min-h-[44px] pl-9 pr-3 py-2.5 text-base lg:text-sm bg-sl
 </section> 
 
 <!-- Sektion 2: Leistungspositionen --> 
-<section id="section-positions" class="scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
+<section id="section-positions" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
 <div class="p-3.5 sm:p-5 border-b border-slate-200 space-y-3 bg-white"> 
 <div class="flex flex-wrap items-center justify-between gap-2.5"> 
 <div class="flex items-center gap-2"> 
@@ -1135,30 +1154,31 @@ class="auto-grow w-full min-h-[44px] pl-9 pr-3 py-2.5 text-base lg:text-sm bg-sl
 <span id="header-pos-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 no-print">0 Pos.</span> 
 </div> 
 
-<div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5 no-print"> 
-<button id="btn-toggle-all-cards" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 transition-soft" title="Alle Positionskarten ein- oder ausklappen"> 
+<div class="flex flex-wrap items-center gap-2 no-print"> 
+<button id="btn-toggle-all-cards" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 hover:bg-slate-100 transition-soft" title="Alle Positionskarten ein- oder ausklappen"> 
 <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 text-slate-500"></i> 
 <span id="label-toggle-all-cards">Alle zu</span> 
 </button> 
-<button id="btn-toggle-quick-chips" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium text-amber-800 bg-amber-50/80 border border-amber-200 hover:bg-amber-100/80 transition-soft" title="Schnell-Chips für Tätigkeit &amp; Material ein-/ausblenden"> 
+<button id="btn-toggle-quick-chips" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-medium text-amber-800 bg-amber-50/80 border border-amber-200 hover:bg-amber-100/80 transition-soft" title="Schnell-Chips für Tätigkeit &amp; Material ein-/ausblenden"> 
 <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600"></i> 
 <span id="label-toggle-quick-chips">Schnell-Chips</span> 
 </button> 
-<label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-soft select-none" title="Berechnete Nettozeit automatisch auf 15 Minuten (0,25 h) runden"> 
-<input id="toggle-round-15" type="checkbox" class="w-3.5 h-3.5 rounded text-brand-600 focus:ring-brand-500 border-slate-300" /> 
+<label class="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-soft select-none" title="Berechnete Nettozeit automatisch auf 15 Minuten (0,25 h) runden"> 
+<input id="toggle-round-15" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300" /> 
 <span class="text-xs font-medium text-slate-700">15-Min. Rundung</span> 
 </label> 
 
-<label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer hover:bg-emerald-100/70 transition-soft select-none" title="Stundensätze, Anfahrt und Netto-/Brutto-Endbetrag anzeigen &amp; drucken"> 
-<input id="toggle-show-prices" type="checkbox" class="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 border-emerald-300" /> 
+<label class="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer hover:bg-emerald-100/70 transition-soft select-none" title="Stundensätze, Anfahrt und Netto-/Brutto-Endbetrag anzeigen &amp; drucken"> 
+<input id="toggle-show-prices" type="checkbox" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-emerald-300" /> 
 <span class="text-xs font-semibold text-emerald-900">Preise anzeigen</span> 
 </label> 
 
-<div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="group" aria-label="Ansicht wählen"> 
+<!-- Tabellenansicht auf schmalen Smartphones ausgeblendet -->
+<div class="hidden sm:inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="group" aria-label="Ansicht wählen"> 
 <button 
 id="btn-view-cards" 
 type="button" 
-class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-soft" 
+class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-soft" 
 > 
 <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> 
 <span>Karten</span> 
@@ -1166,14 +1186,14 @@ class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibo
 <button 
 id="btn-view-table" 
 type="button" 
-class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-soft" 
+class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-soft" 
 > 
 <i data-lucide="table-2" class="w-3.5 h-3.5"></i> 
 <span>Tabelle</span> 
 </button> 
 </div> 
 
-<button id="btn-add-position" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-soft" title="Neue Position (Strg + Enter)"> 
+<button id="btn-add-position" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-soft" title="Neue Position (Strg + Enter)"> 
 <i data-lucide="plus" class="w-4 h-4"></i> 
 <span>Position</span> 
 </button> 
@@ -1198,7 +1218,7 @@ class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibo
 </div> 
 </div> 
 
-<!-- ANSICHT A: Tabellenansicht --> 
+<!-- ANSICHT A: Tabellenansicht (Desktop & Tablet) --> 
 <div id="view-table-wrapper" class="overflow-x-auto"> 
 <table class="w-full text-left border-collapse"> 
 <thead> 
@@ -1220,13 +1240,13 @@ class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibo
 </div> 
 
 <!-- ANSICHT B: Kartenansicht --> 
-<div id="view-cards-wrapper" class="p-4 sm:p-5 space-y-3.5 bg-slate-50/60"></div> 
+<div id="view-cards-wrapper" class="p-3.5 sm:p-5 space-y-3.5 bg-slate-50/60"></div> 
 
 <!-- Fußzeile der Positionen --> 
-<div class="p-4 sm:px-6 sm:py-4 bg-slate-50 border-t border-slate-200 space-y-3.5"> 
-<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"> 
+<div class="p-3.5 sm:px-6 sm:py-4 bg-slate-50 border-t border-slate-200 space-y-3.5"> 
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"> 
 <div class="flex flex-wrap items-center gap-2 no-print"> 
-<button id="btn-add-position-bottom" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft"> 
+<button id="btn-add-position-bottom" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft"> 
 <i data-lucide="plus" class="w-4 h-4"></i> 
 <span>Weitere Position (nahtlos anschließen)</span> 
 </button> 
@@ -1256,19 +1276,19 @@ class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibo
 <div class="bg-white p-3 rounded-xl border border-slate-200"> 
 <div class="flex items-center justify-between mb-1"> 
 <label for="input-bill-travel" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Anfahrt (€ netto)</label> 
-<button id="btn-apply-travel-flat" type="button" class="text-[11px] font-semibold text-brand-700 hover:underline">Pauschale</button> 
+<button id="btn-apply-travel-flat" type="button" class="text-xs font-semibold text-brand-700 hover:underline py-0.5">Pauschale</button> 
 </div> 
 <div class="flex items-center gap-1.5"> 
-<input id="input-bill-travel" type="number" step="0.01" min="0" placeholder="0,00" class="w-full px-2.5 py-1.5 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="input-bill-travel" type="number" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 <div class="flex items-center gap-1 shrink-0" title="Kilometer eingeben (multipliziert mit km-Satz)"> 
-<input id="input-bill-km" type="number" step="0.1" min="0" placeholder="km" class="w-16 px-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none tabular-nums" /> 
+<input id="input-bill-km" type="number" step="0.1" min="0" placeholder="km" class="w-20 min-h-[42px] px-2 py-1.5 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none tabular-nums" /> 
 </div> 
 </div> 
 </div> 
 
 <div class="bg-white p-3 rounded-xl border border-slate-200"> 
 <label for="input-bill-material-cost" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Materialpauschale / -kosten (€ netto)</label> 
-<input id="input-bill-material-cost" type="number" step="0.01" min="0" placeholder="0,00" class="w-full px-2.5 py-1.5 text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
+<input id="input-bill-material-cost" type="number" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
 </div> 
 
 <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between"> 
@@ -1311,7 +1331,7 @@ class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibo
 </section> 
 
 <!-- Sektion 3: Leistungsbestätigung & Digitale Touch-Unterschriften --> 
-<section id="section-signatures" class="scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
+<section id="section-signatures" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
 <div id="signatures-toggle-bar" class="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-slate-50/80 transition-soft select-none"> 
 <div class="flex items-center gap-2.5 min-w-0"> 
 <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center text-xs font-bold shrink-0 no-print">3</span> 
@@ -1323,7 +1343,7 @@ class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibo
 <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-brand-600"></i> 
 <span>Finger, Stift oder Maus</span> 
 </span> 
-<button id="btn-toggle-signatures" type="button" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Unterschriften ein-/ausklappen"> 
+<button id="btn-toggle-signatures" type="button" class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Unterschriften ein-/ausklappen"> 
 <i id="signatures-chevron-icon" data-lucide="chevron-up" class="w-4 h-4"></i> 
 </button> 
 </div> 
@@ -1339,22 +1359,22 @@ Die fachgerechte Ausführung der aufgeführten Handwerksleistungen sowie der ang
 <div class="mb-2 flex items-center gap-2"> 
 <div class="relative flex-1 no-print"> 
 <i data-lucide="map-pin" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"></i> 
-<input id="input-sig-place-contractor" type="text" placeholder="Ort, Datum (Auftragnehmer)" class="w-full pl-8 pr-2.5 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 disabled:opacity-65 disabled:cursor-not-allowed" /> 
+<input id="input-sig-place-contractor" type="text" placeholder="Ort, Datum (Auftragnehmer)" class="w-full min-h-[40px] pl-8 pr-2.5 py-1.5 text-sm sm:text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 disabled:opacity-65 disabled:cursor-not-allowed" /> 
 </div> 
-<button type="button" data-toggle-sig-edit="contractor" id="btn-toggle-sig-contractor" title="Bearbeiten ein-/ausschalten" class="no-print inline-flex items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"> 
-<i data-lucide="lock" class="w-3 h-3"></i> 
+<button type="button" data-toggle-sig-edit="contractor" id="btn-toggle-sig-contractor" title="Bearbeiten ein-/ausschalten" class="no-print inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"> 
+<i data-lucide="lock" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
 <span>Bearbeiten: Aus</span> 
 </button> 
 <div id="print-sig-place-contractor" class="hidden print-only text-xs font-semibold text-slate-800"></div> 
 </div> 
-<div id="sig-box-contractor" class="sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft"> 
+<div id="sig-box-contractor" class="sig-pad-box relative h-40 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft"> 
 <canvas id="sig-canvas-contractor" class="sig-canvas sig-locked w-full h-full block"></canvas> 
 <img id="print-sig-img-contractor" alt="Unterschrift Auftragnehmer" class="hidden print-sig-img" /> 
 <span id="sig-placeholder-contractor" class="no-print pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none px-3 text-center"> 
 Zum Unterschreiben „Bearbeiten“ einschalten 
 </span> 
-<button type="button" data-clear-sig="contractor" id="btn-clear-sig-contractor" title="Unterschrift löschen" class="hidden no-print absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-lg text-xs sm:text-[11px] font-medium text-slate-600 bg-white/95 border border-slate-200 hover:text-rose-600 hover:border-rose-200 shadow-sm transition-soft"> 
-<i data-lucide="eraser" class="w-3 h-3"></i> 
+<button type="button" data-clear-sig="contractor" id="btn-clear-sig-contractor" title="Unterschrift löschen" class="hidden no-print absolute top-2 right-2 inline-flex items-center gap-1 px-3 py-2 min-h-[38px] sm:px-2 sm:py-1 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-medium text-slate-600 bg-white/95 border border-slate-200 hover:text-rose-600 hover:border-rose-200 shadow-sm transition-soft"> 
+<i data-lucide="eraser" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
 <span>Löschen</span> 
 </button> 
 </div> 
@@ -1368,22 +1388,22 @@ Ort, Datum / Unterschrift Auftragnehmer (<span id="sign-company-name">Schreinere
 <div class="mb-2 flex items-center gap-2"> 
 <div class="relative flex-1 no-print"> 
 <i data-lucide="map-pin" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"></i> 
-<input id="input-sig-place-customer" type="text" placeholder="Ort, Datum (Auftraggeber)" class="w-full pl-8 pr-2.5 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 disabled:opacity-65 disabled:cursor-not-allowed" /> 
+<input id="input-sig-place-customer" type="text" placeholder="Ort, Datum (Auftraggeber)" class="w-full min-h-[40px] pl-8 pr-2.5 py-1.5 text-sm sm:text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 disabled:opacity-65 disabled:cursor-not-allowed" /> 
 </div> 
-<button type="button" data-toggle-sig-edit="customer" id="btn-toggle-sig-customer" title="Bearbeiten ein-/ausschalten" class="no-print inline-flex items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"> 
-<i data-lucide="lock" class="w-3 h-3"></i> 
+<button type="button" data-toggle-sig-edit="customer" id="btn-toggle-sig-customer" title="Bearbeiten ein-/ausschalten" class="no-print inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] sm:px-2.5 sm:py-1.5 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-semibold border transition-soft shrink-0 bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"> 
+<i data-lucide="lock" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
 <span>Bearbeiten: Aus</span> 
 </button> 
 <div id="print-sig-place-customer" class="hidden print-only text-xs font-semibold text-slate-800"></div> 
 </div> 
-<div id="sig-box-customer" class="sig-pad-box relative h-36 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft"> 
+<div id="sig-box-customer" class="sig-pad-box relative h-40 sm:h-24 w-full rounded-xl bg-slate-100/80 border border-solid border-slate-200 overflow-hidden transition-soft"> 
 <canvas id="sig-canvas-customer" class="sig-canvas sig-locked w-full h-full block"></canvas> 
 <img id="print-sig-img-customer" alt="Unterschrift Auftraggeber" class="hidden print-sig-img" /> 
 <span id="sig-placeholder-customer" class="no-print pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400 select-none px-3 text-center"> 
 Zum Unterschreiben „Bearbeiten“ einschalten 
 </span> 
-<button type="button" data-clear-sig="customer" id="btn-clear-sig-customer" title="Unterschrift löschen" class="hidden no-print absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-lg text-xs sm:text-[11px] font-medium text-slate-600 bg-white/95 border border-slate-200 hover:text-rose-600 hover:border-rose-200 shadow-sm transition-soft"> 
-<i data-lucide="eraser" class="w-3 h-3"></i> 
+<button type="button" data-clear-sig="customer" id="btn-clear-sig-customer" title="Unterschrift löschen" class="hidden no-print absolute top-2 right-2 inline-flex items-center gap-1 px-3 py-2 min-h-[38px] sm:px-2 sm:py-1 rounded-xl sm:rounded-lg text-xs sm:text-[11px] font-medium text-slate-600 bg-white/95 border border-slate-200 hover:text-rose-600 hover:border-rose-200 shadow-sm transition-soft"> 
+<i data-lucide="eraser" class="w-3.5 h-3.5 sm:w-3 sm:h-3"></i> 
 <span>Löschen</span> 
 </button> 
 </div> 
@@ -1396,7 +1416,7 @@ Ort, Datum / Unterschrift Auftraggeber (Kunde)
 </section> 
 
 <!-- Sektion 4: Optionale Foto-Dokumentation (im Druck sichtbar, sofern Fotos vorhanden) --> 
-<section id="section-photos" class="scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
+<section id="section-photos" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
 <div id="photos-toggle-bar" class="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-slate-50/80 transition-soft select-none"> 
 <div class="flex items-center gap-2.5 min-w-0"> 
 <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center text-xs font-bold shrink-0 no-print">4</span> 
@@ -1410,11 +1430,11 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 </div> 
 
 <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 no-print"> 
-<button id="btn-take-photo-quick" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-2xs transition-soft" title="Direkt Foto aufnehmen"> 
-<i data-lucide="camera" class="w-3.5 h-3.5"></i> 
+<button id="btn-take-photo-quick" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-2xs transition-soft" title="Direkt Foto aufnehmen"> 
+<i data-lucide="camera" class="w-4 h-4"></i> 
 <span class="hidden sm:inline">Foto</span> 
 </button> 
-<button id="btn-toggle-photos" type="button" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Foto-Dokumentation ein-/ausklappen"> 
+<button id="btn-toggle-photos" type="button" class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-soft" title="Foto-Dokumentation ein-/ausklappen"> 
 <i id="photos-chevron-icon" data-lucide="chevron-up" class="w-4 h-4"></i> 
 </button> 
 </div> 
@@ -1423,23 +1443,23 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 <div id="photos-collapsible-body" class="px-4 sm:px-5 pb-5 pt-3 border-t border-slate-100 space-y-3"> 
 <div class="flex flex-wrap items-center justify-between gap-2 no-print"> 
 <div class="flex flex-wrap items-center gap-2"> 
-<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-soft select-none" title="Datum, Uhrzeit und optional GPS-Koordinaten unten rechts ins Foto einbrennen"> 
-<input id="toggle-photo-stamp" type="checkbox" class="w-3.5 h-3.5 rounded text-brand-600 focus:ring-brand-500 border-slate-300" /> 
+<label class="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-soft select-none" title="Datum, Uhrzeit und optional GPS-Koordinaten unten rechts ins Foto einbrennen"> 
+<input id="toggle-photo-stamp" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300" /> 
 <span class="text-xs font-medium text-slate-700">Zeitstempel</span> 
 </label> 
-<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-soft select-none" title="GPS-Standort beim Fotografieren abfragen und im Zeitstempel vermerken"> 
-<input id="toggle-photo-gps" type="checkbox" class="w-3.5 h-3.5 rounded text-brand-600 focus:ring-brand-500 border-slate-300" /> 
+<label class="inline-flex items-center gap-2 px-3 py-2 min-h-[40px] rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-soft select-none" title="GPS-Standort beim Fotografieren abfragen und im Zeitstempel vermerken"> 
+<input id="toggle-photo-gps" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300" /> 
 <span class="text-xs font-medium text-slate-700">GPS</span> 
 </label> 
 </div> 
-<div class="flex flex-wrap items-center gap-2"> 
+<div class="flex flex-wrap items-center gap-2 w-full sm:w-auto"> 
 <input id="input-photo-camera" type="file" accept="image/*" capture="environment" class="hidden" /> 
 <input id="input-photo-upload" type="file" accept="image/*" multiple class="hidden" /> 
-<button id="btn-take-photo" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-soft"> 
+<button id="btn-take-photo" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-soft"> 
 <i data-lucide="camera" class="w-4 h-4"></i> 
 <span>Kamera</span> 
 </button> 
-<button id="btn-add-photo" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft"> 
+<button id="btn-add-photo" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 border border-brand-200 hover:bg-brand-100 transition-soft"> 
 <i data-lucide="image-plus" class="w-4 h-4"></i> 
 <span>Galerie / Datei</span> 
 </button> 
@@ -1459,9 +1479,29 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 
 </main> 
 
-<!-- Fixierte Aktions- und Summenleiste am unteren Bildschirmrand (Mobil & Tablet) --> 
-<div class="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 sm:px-4 pt-2 pb-safe shadow-lg no-print"> 
-<div class="max-w-7xl mx-auto flex items-center justify-between gap-2"> 
+<!-- Fixierte Daumen-Aktions- & Sektionen-Leiste am unteren Bildschirmrand (Mobil & Tablet) --> 
+<div class="fixed bottom-0 inset-x-0 z-30 lg:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg no-print"> 
+<!-- Integrierte Sektionen-Schnellwahl direkt über den Hauptaktionen -->
+<div class="px-3 pt-1.5 pb-1 border-b border-slate-100 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
+  <button type="button" data-jump-section="section-order" class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 text-slate-700 active:bg-brand-50 active:text-brand-700 transition-soft">
+    <span class="w-4 h-4 rounded bg-brand-100 text-brand-700 flex items-center justify-center text-[10px] font-bold">1</span>
+    <span>Auftrag</span>
+  </button>
+  <button type="button" data-jump-section="section-positions" class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 text-slate-700 active:bg-brand-50 active:text-brand-700 transition-soft">
+    <span class="w-4 h-4 rounded bg-brand-100 text-brand-700 flex items-center justify-center text-[10px] font-bold">2</span>
+    <span>Pos.</span>
+  </button>
+  <button type="button" data-jump-section="section-signatures" class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 text-slate-700 active:bg-brand-50 active:text-brand-700 transition-soft">
+    <span class="w-4 h-4 rounded bg-brand-100 text-brand-700 flex items-center justify-center text-[10px] font-bold">3</span>
+    <span>Unterschr.</span>
+  </button>
+  <button type="button" data-jump-section="section-photos" class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-50 text-slate-700 active:bg-brand-50 active:text-brand-700 transition-soft">
+    <span class="w-4 h-4 rounded bg-brand-100 text-brand-700 flex items-center justify-center text-[10px] font-bold">4</span>
+    <span>Fotos</span>
+  </button>
+</div>
+
+<div class="max-w-7xl mx-auto px-3 sm:px-4 pt-2 pb-safe flex items-center justify-between gap-2"> 
 <div class="min-w-0"> 
 <div class="text-[11px] font-medium text-slate-500 truncate"> 
 <span id="mobile-sticky-pos">0 Pos.</span> • Gesamt 
