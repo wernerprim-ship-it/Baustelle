@@ -207,18 +207,18 @@
 
     sheet.mergeCells(`A1:${lastColLetter}1`);
     const titleCell = sheet.getCell('A1');
-    titleCell.value = `LEISTUNGSNACHWEIS  •  Beleg-Nr. ${report.docId}`;
+    titleCell.value = `LEISTUNGSNACHWEIS • Beleg-Nr. ${report.docId}`;
     titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
     titleCell.fill = navyFill;
     titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
     sheet.getRow(1).height = 30;
 
     sheet.mergeCells('A2:F2');
-    sheet.getCell('A2').value = `${report.company.name || ''}  |  ${report.company.street || ''}, ${report.company.city || ''}`;
+    sheet.getCell('A2').value = `${report.company.name || ''} | ${report.company.street || ''}, ${report.company.city || ''}`;
     sheet.getCell('A2').font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF1E293B' } };
 
     sheet.mergeCells(`G2:${lastColLetter}2`);
-    sheet.getCell('G2').value = `Datum: ${germanDate}   |   Tel.: ${report.company.phone || '-'}`;
+    sheet.getCell('G2').value = `Datum: ${germanDate} | Tel.: ${report.company.phone || '-'}`;
     sheet.getCell('G2').font = { name: 'Calibri', size: 10, color: { argb: 'FF334155' } };
     sheet.getCell('G2').alignment = { horizontal: 'right' };
     sheet.getRow(2).height = 20;
@@ -455,7 +455,7 @@
 
       photoSheet.mergeCells('A1:C1');
       const pTitle = photoSheet.getCell('A1');
-      pTitle.value = `FOTO-DOKUMENTATION  •  Beleg-Nr. ${report.docId} vom ${germanDate}`;
+      pTitle.value = `FOTO-DOKUMENTATION • Beleg-Nr. ${report.docId} vom ${germanDate}`;
       pTitle.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
       pTitle.fill = navyFill;
       pTitle.alignment = { vertical: 'middle', indent: 1 };
@@ -530,7 +530,7 @@
   }
 
   // ============================================================================
-  // WORD-EXPORT (.DOCX)
+  // WORD-EXPORT (.DOCX) - OPTIMIERTES LAYOUT OHNE SPALTE "SONSTIGES"
   // ============================================================================
 
   async function createWordBlobAndFilename(timeModeOverride = null) {
@@ -550,6 +550,10 @@
       BorderStyle,
       ImageRun,
       ShadingType,
+      AlignmentType,
+      VerticalAlign,
+      Footer,
+      PageNumber,
     } = window.docx;
 
     const report = getActiveReportSnapshot();
@@ -558,101 +562,295 @@
     const timeMode = timeModeOverride || report.timeMode || 'full';
     const showPrices = report.showPrices;
 
-    const cellBorders = {
-      top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
-      bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
-      left: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
-      right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+    // Farbpalette
+    const BRAND = '1E3A8A';      // Dunkelblau
+    const BRAND_SOFT = 'EFF6FF'; // Hellblau
+    const SLATE_DARK = '0F172A';
+    const SLATE_TEXT = '334155';
+    const SLATE_MUTED = '64748B';
+    const ZEBRA = 'F8FAFC';
+    const BORDER_CLR = 'CBD5E1';
+    const GREEN_BG = 'ECFDF5';
+    const GREEN_TXT = '065F46';
+
+    const noBorders = {
+      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
     };
+
+    const cellBorders = {
+      top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
+      left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
+      right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
+    };
+
+    const cellMargins = { top: 90, bottom: 90, left: 110, right: 110 };
 
     const children = [];
 
+    // --------------------------------------------------------------------------
+    // 1. BRIEFKOPF (Logo links, Firmendaten rechts)
+    // --------------------------------------------------------------------------
     const logoSrc = report.company.logoDataUrl || getDefaultLogoDataUrl();
     const logoNorm = logoSrc ? await normalizeImageForOffice(logoSrc, 'png') : null;
+
+    const leftHeaderChildren = [];
     if (logoNorm) {
       const bytes = dataUrlToUint8Array(logoNorm.dataUrl);
       const aspect = logoNorm.width / Math.max(1, logoNorm.height);
-      const h = 44;
-      const w = Math.min(120, Math.round(h * aspect));
-      children.push(
+      const h = 48;
+      const w = Math.min(130, Math.round(h * aspect));
+      leftHeaderChildren.push(
         new Paragraph({
           children: [new ImageRun({ data: bytes, transformation: { width: w, height: h } })],
-          spacing: { after: 80 },
+          spacing: { after: 60 },
         })
       );
     }
-
-    children.push(
+    leftHeaderChildren.push(
       new Paragraph({
         children: [
-          new TextRun({ text: report.company.name || 'Schreinerei Edwin Felten', bold: true, size: 28, color: '1E3A8A' }),
+          new TextRun({
+            text: report.company.name || 'Schreinerei Edwin Felten',
+            bold: true,
+            size: 28,
+            color: BRAND,
+            font: 'Calibri',
+          }),
         ],
-        spacing: { after: 60 },
+        spacing: { after: 20 },
       }),
       new Paragraph({
         children: [
           new TextRun({
-            text: [
-              report.company.street,
-              report.company.city,
-              report.company.phone ? `Tel.: ${report.company.phone}` : '',
-              report.company.email,
-            ].filter(Boolean).join(' • '),
+            text: [report.company.street, report.company.city].filter(Boolean).join(' • '),
             size: 18,
-            color: '475569',
+            color: SLATE_MUTED,
+            font: 'Calibri',
           }),
         ],
-        spacing: { after: 200 },
-      }),
-      new Paragraph({
-        children: [
-          new TextRun({ text: `LEISTUNGSNACHWEIS Nr. ${report.docId}`, bold: true, size: 26 }),
-          new TextRun({ text: `   (Datum: ${germanDate})`, size: 22, color: '334155' }),
-        ],
-        spacing: { after: 180 },
       })
     );
 
-    const infoLines = [
-      ['Kunde / Auftraggeber: ', report.kunde || '-'],
-      ['Projekt / Bauvorhaben: ', report.projekt || '-'],
-      ['Einsatzort / Adresse: ', report.adresse || '-'],
-    ];
+    const contactLines = [
+      report.company.phone ? `Tel.: ${report.company.phone}` : null,
+      report.company.mobile ? `Mobil: ${report.company.mobile}` : null,
+      report.company.email ? `E-Mail: ${report.company.email}` : null,
+      report.company.extra ? report.company.extra : null,
+    ].filter(Boolean);
 
-    infoLines.forEach(([lbl, val]) => {
-      children.push(
+    const rightHeaderChildren = contactLines.map(
+      (line) =>
         new Paragraph({
-          children: [
-            new TextRun({ text: lbl, bold: true, size: 20, color: '334155' }),
-            new TextRun({ text: val, size: 20 }),
-          ],
-          spacing: { after: 60 },
+          alignment: AlignmentType.RIGHT,
+          children: [new TextRun({ text: line, size: 17, color: SLATE_TEXT, font: 'Calibri' })],
+          spacing: { after: 25 },
         })
-      );
-    });
+    );
 
-    children.push(new Paragraph({ text: '', spacing: { after: 120 } }));
+    children.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: noBorders,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 58, type: WidthType.PERCENTAGE },
+                borders: {
+                  ...noBorders,
+                  bottom: { style: BorderStyle.SINGLE, size: 16, color: BRAND },
+                },
+                margins: { top: 0, bottom: 120, left: 0, right: 120 },
+                verticalAlign: VerticalAlign.BOTTOM,
+                children: leftHeaderChildren,
+              }),
+              new TableCell({
+                width: { size: 42, type: WidthType.PERCENTAGE },
+                borders: {
+                  ...noBorders,
+                  bottom: { style: BorderStyle.SINGLE, size: 16, color: BRAND },
+                },
+                margins: { top: 0, bottom: 120, left: 120, right: 0 },
+                verticalAlign: VerticalAlign.BOTTOM,
+                children: rightHeaderChildren.length
+                  ? rightHeaderChildren
+                  : [new Paragraph({ text: '' })],
+              }),
+            ],
+          }),
+        ],
+      })
+    );
 
-    const headerLabels = ['Pos.'];
+    // --------------------------------------------------------------------------
+    // 2. DOKUMENTTITEL
+    // --------------------------------------------------------------------------
+    children.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: noBorders,
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 65, type: WidthType.PERCENTAGE },
+                borders: noBorders,
+                margins: { top: 200, bottom: 140, left: 0, right: 0 },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: 'LEISTUNGSNACHWEIS',
+                        bold: true,
+                        size: 32,
+                        color: SLATE_DARK,
+                        font: 'Calibri',
+                      }),
+                    ],
+                    spacing: { after: 30 },
+                  }),
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: 'Nachweis über ausgeführte Arbeiten, Arbeitszeiten und Materialverbrauch',
+                        size: 18,
+                        color: SLATE_MUTED,
+                        font: 'Calibri',
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 35, type: WidthType.PERCENTAGE },
+                borders: noBorders,
+                margins: { top: 200, bottom: 140, left: 0, right: 0 },
+                verticalAlign: VerticalAlign.CENTER,
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    children: [
+                      new TextRun({ text: 'Beleg-Nr.: ', size: 19, color: SLATE_MUTED, font: 'Calibri' }),
+                      new TextRun({ text: report.docId, bold: true, size: 22, color: BRAND, font: 'Calibri' }),
+                    ],
+                    spacing: { after: 30 },
+                  }),
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    children: [
+                      new TextRun({ text: 'Datum: ', size: 19, color: SLATE_MUTED, font: 'Calibri' }),
+                      new TextRun({ text: germanDate, bold: true, size: 20, color: SLATE_DARK, font: 'Calibri' }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      })
+    );
+
+    // --------------------------------------------------------------------------
+    // 3. AUFTRAGSDATEN-KARTE (2-Spalten-Raster)
+    // --------------------------------------------------------------------------
+    const buildMetaRow = (label, value) =>
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 26, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: ZEBRA },
+            borders: cellBorders,
+            margins: { top: 75, bottom: 75, left: 120, right: 100 },
+            children: [
+              new Paragraph({
+                children: [new TextRun({ text: label, bold: true, size: 18, color: SLATE_TEXT, font: 'Calibri' })],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 74, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: 'FFFFFF' },
+            borders: cellBorders,
+            margins: { top: 75, bottom: 75, left: 120, right: 120 },
+            children: [
+              new Paragraph({
+                children: [new TextRun({ text: value || '-', size: 19, color: SLATE_DARK, font: 'Calibri' })],
+              }),
+            ],
+          }),
+        ],
+      });
+
+    children.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+          buildMetaRow('Kunde / Auftraggeber', report.kunde),
+          buildMetaRow('Projekt / Bauvorhaben', report.projekt),
+          buildMetaRow('Einsatzort / Adresse', report.adresse),
+        ],
+      }),
+      new Paragraph({ text: '', spacing: { after: 180 } })
+    );
+
+    // --------------------------------------------------------------------------
+    // 4. POSITIONSTABELLE (OHNE SPALTE "SONSTIGES")
+    // --------------------------------------------------------------------------
+    const columns = [{ key: 'pos', label: 'Pos.', align: AlignmentType.CENTER, w: 6 }];
+
     if (timeMode === 'full') {
-      headerLabels.push('Start', 'Ende', 'Pause', 'Dauer');
+      columns.push(
+        { key: 'start', label: 'Start', align: AlignmentType.CENTER, w: 8 },
+        { key: 'end', label: 'Ende', align: AlignmentType.CENTER, w: 8 },
+        { key: 'pause', label: 'Pause', align: AlignmentType.CENTER, w: 7 },
+        { key: 'dur', label: 'Dauer', align: AlignmentType.CENTER, w: 12 }
+      );
     } else if (timeMode === 'duration_only') {
-      headerLabels.push('Dauer');
+      columns.push({ key: 'dur', label: 'Dauer', align: AlignmentType.CENTER, w: 14 });
     }
-    headerLabels.push('Qualifikation', 'Tätigkeit', 'Material', 'Sonstiges');
-    if (showPrices) headerLabels.push('Netto');
+
+    columns.push(
+      { key: 'qual', label: 'Qualifikation', align: AlignmentType.LEFT, w: 14 },
+      { key: 'task', label: 'Ausgeführte Tätigkeit', align: AlignmentType.LEFT, w: 0 },
+      { key: 'mat', label: 'Material', align: AlignmentType.LEFT, w: 20 }
+    );
+
+    if (showPrices) {
+      columns.push({ key: 'net', label: 'Netto', align: AlignmentType.RIGHT, w: 11 });
+    }
+
+    // Restbreite automatisch an "Ausgeführte Tätigkeit" vergeben
+    const usedW = columns.reduce((sum, c) => sum + c.w, 0);
+    const taskCol = columns.find((c) => c.key === 'task');
+    if (taskCol) taskCol.w = Math.max(20, 100 - usedW);
 
     const tableRows = [
       new TableRow({
         tableHeader: true,
-        children: headerLabels.map(
-          (text) =>
+        children: columns.map(
+          (col) =>
             new TableCell({
-              shading: { type: ShadingType.CLEAR, fill: '1E3A8A' },
+              width: { size: col.w, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, fill: BRAND },
               borders: cellBorders,
+              margins: cellMargins,
+              verticalAlign: VerticalAlign.CENTER,
               children: [
                 new Paragraph({
-                  children: [new TextRun({ text, bold: true, size: 18, color: 'FFFFFF' })],
+                  alignment: col.align,
+                  children: [
+                    new TextRun({
+                      text: col.label,
+                      bold: true,
+                      size: 18,
+                      color: 'FFFFFF',
+                      font: 'Calibri',
+                    }),
+                  ],
                 }),
               ],
             })
@@ -660,94 +858,261 @@
       }),
     ];
 
-    report.positions.forEach((p) => {
-      const durStr = p.isFlat ? 'Pauschale' : `${p.hhmm} (${p.decimalHours}h)`;
-      const cellsText = [String(p.index)];
-      if (timeMode === 'full') {
-        cellsText.push(p.start || '-', p.end || '-', `${p.pause}m`, durStr);
-      } else if (timeMode === 'duration_only') {
-        cellsText.push(durStr);
-      }
-      cellsText.push(p.qualification, p.task || '-', p.material || '-', p.notes || '-');
-      if (showPrices) cellsText.push(formatEuro(p.lineNet));
-
+    if (report.positions.length === 0) {
       tableRows.push(
         new TableRow({
-          children: cellsText.map(
-            (txt) =>
-              new TableCell({
-                borders: cellBorders,
-                children: [
-                  new Paragraph({
-                    children: [new TextRun({ text: String(txt), size: 18 })],
-                  }),
-                ],
-              })
-          ),
+          children: [
+            new TableCell({
+              columnSpan: columns.length,
+              borders: cellBorders,
+              margins: { top: 140, bottom: 140, left: 120, right: 120 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [
+                    new TextRun({
+                      text: 'Keine Leistungspositionen erfasst.',
+                      italics: true,
+                      size: 18,
+                      color: SLATE_MUTED,
+                      font: 'Calibri',
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
         })
       );
-    });
+    } else {
+      report.positions.forEach((p, idx) => {
+        const bg = idx % 2 === 1 ? ZEBRA : 'FFFFFF';
+        const durStr = p.isFlat ? 'Pauschale' : `${p.hhmm}\n(${p.decimalHours} h)`;
+
+        const valueMap = {
+          pos: String(p.index),
+          start: p.start || '-',
+          end: p.end || '-',
+          pause: `${p.pause} m`,
+          dur: durStr,
+          qual: p.qualification,
+          task: p.task || '-',
+          mat: p.material || '-',
+          net: formatEuro(p.lineNet),
+        };
+
+        tableRows.push(
+          new TableRow({
+            children: columns.map((col) => {
+              const rawVal = String(valueMap[col.key] ?? '-');
+              const lines = rawVal.split(/\r?\n/);
+              return new TableCell({
+                width: { size: col.w, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, fill: bg },
+                borders: cellBorders,
+                margins: cellMargins,
+                verticalAlign: VerticalAlign.TOP,
+                children: lines.map(
+                  (ln) =>
+                    new Paragraph({
+                      alignment: col.align,
+                      children: [
+                        new TextRun({
+                          text: ln,
+                          bold: col.key === 'pos' || col.key === 'net',
+                          size: 18,
+                          color: SLATE_DARK,
+                          font: 'Calibri',
+                        }),
+                      ],
+                      spacing: { after: 20 },
+                    })
+                ),
+              });
+            }),
+          })
+        );
+      });
+    }
 
     children.push(
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: tableRows,
-      }),
-      new Paragraph({
-        children: [
-          new TextRun({
-            text: `Gesamt-Arbeitszeit: ${formatHHMM(totals.totalNetMinutes)} Std. (${formatDecimalHours(totals.totalNetMinutes)} h)`,
-            bold: true,
-            size: 22,
-          }),
-        ],
-        spacing: { before: 180, after: 100 },
       })
     );
 
+    // --------------------------------------------------------------------------
+    // 5. SUMMEN- & ABRECHNUNGSBLOCK
+    // --------------------------------------------------------------------------
+    const summaryRows = [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 65, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: BRAND_SOFT },
+            borders: cellBorders,
+            margins: { top: 90, bottom: 90, left: 120, right: 120 },
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text: `Gesamt-Arbeitszeit (${report.positions.length} Positionen)`,
+                    bold: true,
+                    size: 19,
+                    color: BRAND,
+                    font: 'Calibri',
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 35, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: BRAND_SOFT },
+            borders: cellBorders,
+            margins: { top: 90, bottom: 90, left: 120, right: 120 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                children: [
+                  new TextRun({
+                    text: `${formatHHMM(totals.totalNetMinutes)} Std.  (${formatDecimalHours(totals.totalNetMinutes)} h)`,
+                    bold: true,
+                    size: 20,
+                    color: BRAND,
+                    font: 'Calibri',
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ];
+
     if (showPrices) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: `Arbeitslohn Netto: ${formatEuro(totals.laborNet)}  |  Anfahrt & Material: ${formatEuro(
-                totals.extrasNet
-              )}  |  Summe Netto: ${formatEuro(totals.totalNet)}  |  Gesamt (inkl. ${totals.vatRate}% MwSt.): ${formatEuro(
-                totals.totalGross
-              )}`,
-              bold: true,
-              size: 20,
-              color: '065F46',
-            }),
-          ],
-          spacing: { after: 180 },
-        })
-      );
+      const addPriceRow = (lbl, val, isTotal = false) => {
+        summaryRows.push(
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 65, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, fill: isTotal ? GREEN_BG : 'FFFFFF' },
+                borders: cellBorders,
+                margins: { top: 70, bottom: 70, left: 120, right: 120 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    children: [
+                      new TextRun({
+                        text: lbl,
+                        bold: isTotal,
+                        size: isTotal ? 20 : 18,
+                        color: isTotal ? GREEN_TXT : SLATE_TEXT,
+                        font: 'Calibri',
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 35, type: WidthType.PERCENTAGE },
+                shading: { type: ShadingType.CLEAR, fill: isTotal ? GREEN_BG : 'FFFFFF' },
+                borders: cellBorders,
+                margins: { top: 70, bottom: 70, left: 120, right: 120 },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    children: [
+                      new TextRun({
+                        text: formatEuro(val),
+                        bold: isTotal,
+                        size: isTotal ? 21 : 18,
+                        color: isTotal ? GREEN_TXT : SLATE_DARK,
+                        font: 'Calibri',
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          })
+        );
+      };
+
+      addPriceRow('Arbeitslohn Netto:', totals.laborNet);
+      if (totals.travelCost > 0) addPriceRow('Anfahrt Netto:', totals.travelCost);
+      if (totals.materialCost > 0) addPriceRow('Materialkosten Netto:', totals.materialCost);
+      addPriceRow('Summe Netto:', totals.totalNet);
+      addPriceRow(`zzgl. ${totals.vatRate} % MwSt.:`, totals.vatAmount);
+      addPriceRow('GESAMTBETRAG (inkl. MwSt.):', totals.totalGross, true);
     }
+
+    children.push(
+      new Paragraph({ text: '', spacing: { after: 140 } }),
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: summaryRows,
+      })
+    );
+
+    // --------------------------------------------------------------------------
+    // 6. UNTERSCHRIFTEN
+    // --------------------------------------------------------------------------
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: 'Die fachgerechte Ausführung der aufgeführten Leistungen sowie der angegebene Zeit- und Materialaufwand werden hiermit bestätigt.',
+            size: 17,
+            italics: true,
+            color: SLATE_MUTED,
+            font: 'Calibri',
+          }),
+        ],
+        spacing: { before: 240, after: 120 },
+      })
+    );
 
     const sig1Img = report.sigContractorData ? await normalizeImageForOffice(report.sigContractorData, 'png') : null;
     const sig2Img = report.sigCustomerData ? await normalizeImageForOffice(report.sigCustomerData, 'png') : null;
 
     const buildSigCell = (title, place, imgObj) => {
       const cellChildren = [
-        new Paragraph({ children: [new TextRun({ text: title, bold: true, size: 18 })], spacing: { after: 60 } }),
+        new Paragraph({
+          children: [new TextRun({ text: title, bold: true, size: 18, color: SLATE_DARK, font: 'Calibri' })],
+          spacing: { after: 30 },
+        }),
+        new Paragraph({
+          children: [new TextRun({ text: place || 'Ort, Datum', size: 17, color: SLATE_MUTED, font: 'Calibri' })],
+          spacing: { after: 60 },
+        }),
       ];
-      if (place) {
-        cellChildren.push(new Paragraph({ children: [new TextRun({ text: place, size: 18, color: '475569' })] }));
-      }
+
       if (imgObj) {
         const bytes = dataUrlToUint8Array(imgObj.dataUrl);
         cellChildren.push(
           new Paragraph({
-            children: [new ImageRun({ data: bytes, transformation: { width: 160, height: 65 } })],
+            children: [new ImageRun({ data: bytes, transformation: { width: 170, height: 64 } })],
+            spacing: { after: 40 },
           })
         );
       } else {
-        cellChildren.push(new Paragraph({ text: '\n\n_____________________________' }));
+        cellChildren.push(new Paragraph({ text: '', spacing: { before: 520, after: 40 } }));
       }
+
+      cellChildren.push(
+        new Paragraph({
+          border: { top: { style: BorderStyle.SINGLE, size: 6, color: SLATE_MUTED, space: 4 } },
+          children: [new TextRun({ text: 'Unterschrift', size: 15, color: SLATE_MUTED, font: 'Calibri' })],
+        })
+      );
+
       return new TableCell({
         borders: cellBorders,
         width: { size: 50, type: WidthType.PERCENTAGE },
+        margins: { top: 100, bottom: 100, left: 140, right: 140 },
         children: cellChildren,
       });
     };
@@ -766,11 +1131,24 @@
       })
     );
 
+    // --------------------------------------------------------------------------
+    // 7. FOTO-DOKUMENTATION (Eigene Seite)
+    // --------------------------------------------------------------------------
     if (report.photos.length > 0) {
       children.push(
         new Paragraph({
-          children: [new TextRun({ text: 'Foto-Dokumentation', bold: true, size: 24, color: '1E3A8A' })],
-          spacing: { before: 280, after: 140 },
+          pageBreakBefore: true,
+          border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: BRAND, space: 4 } },
+          children: [
+            new TextRun({
+              text: `FOTO-DOKUMENTATION • Beleg-Nr. ${report.docId}`,
+              bold: true,
+              size: 24,
+              color: BRAND,
+              font: 'Calibri',
+            }),
+          ],
+          spacing: { after: 200 },
         })
       );
 
@@ -780,32 +1158,104 @@
         if (norm) {
           const bytes = dataUrlToUint8Array(norm.dataUrl);
           const aspect = norm.width / Math.max(1, norm.height);
-          const w = 360;
-          const h = Math.round(w / aspect);
+          const w = 390;
+          const h = Math.min(260, Math.round(w / aspect));
           const tagStr = ph.tag ? `[${ph.tag}] ` : '';
+          const metaStr = [ph.timestamp, ph.gpsText ? `GPS: ${ph.gpsText}` : ''].filter(Boolean).join(' • ');
 
           children.push(
-            new Paragraph({
-              children: [new ImageRun({ data: bytes, transformation: { width: w, height: h } })],
-              spacing: { after: 60 },
-            }),
-            new Paragraph({
-              children: [
-                new TextRun({
-                  text: `Foto ${i + 1}: ${tagStr}${ph.caption || 'Baustellenaufnahme'}`,
-                  italics: true,
-                  size: 18,
-                  color: '475569',
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [
+                    new TableCell({
+                      borders: cellBorders,
+                      shading: { type: ShadingType.CLEAR, fill: ZEBRA },
+                      margins: { top: 120, bottom: 120, left: 120, right: 120 },
+                      children: [
+                        new Paragraph({
+                          alignment: AlignmentType.CENTER,
+                          children: [new ImageRun({ data: bytes, transformation: { width: w, height: h } })],
+                          spacing: { after: 80 },
+                        }),
+                        new Paragraph({
+                          alignment: AlignmentType.CENTER,
+                          children: [
+                            new TextRun({
+                              text: `Foto ${i + 1}: ${tagStr}${ph.caption || 'Baustellenaufnahme'}`,
+                              bold: true,
+                              size: 18,
+                              color: SLATE_DARK,
+                              font: 'Calibri',
+                            }),
+                          ],
+                        }),
+                        ...(metaStr
+                          ? [
+                              new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                children: [
+                                  new TextRun({
+                                    text: metaStr,
+                                    size: 15,
+                                    color: SLATE_MUTED,
+                                    font: 'Calibri',
+                                  }),
+                                ],
+                                spacing: { before: 20 },
+                              }),
+                            ]
+                          : []),
+                      ],
+                    }),
+                  ],
                 }),
               ],
-              spacing: { after: 180 },
-            })
+            }),
+            new Paragraph({ text: '', spacing: { after: 160 } })
           );
         }
       }
     }
 
-    const doc = new Document({ sections: [{ children }] });
+    // --------------------------------------------------------------------------
+    // 8. DOKUMENT MIT DIN-A4-RÄNDERN & FUSSZEILE ERSTELLEN
+    // --------------------------------------------------------------------------
+    const doc = new Document({
+      sections: [
+        {
+          properties: {
+            page: {
+              margin: { top: 720, bottom: 720, left: 720, right: 720 }, // ~1,27 cm Rand
+            },
+          },
+          footers: {
+            default: new Footer({
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  border: { top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR, space: 4 } },
+                  children: [
+                    new TextRun({
+                      text: `${report.company.name || 'Schreinerei Edwin Felten'}  •  Beleg ${report.docId} vom ${germanDate}  •  Seite `,
+                      size: 15,
+                      color: SLATE_MUTED,
+                      font: 'Calibri',
+                    }),
+                    new TextRun({ children: [PageNumber.CURRENT], size: 15, color: SLATE_MUTED, font: 'Calibri' }),
+                    new TextRun({ text: ' von ', size: 15, color: SLATE_MUTED, font: 'Calibri' }),
+                    new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 15, color: SLATE_MUTED, font: 'Calibri' }),
+                  ],
+                }),
+              ],
+            }),
+          },
+          children,
+        },
+      ],
+    });
+
     const blob = await Packer.toBlob(doc);
     const safeCust = sanitizeFilename(report.kunde || 'Kunde');
     const filename = `Leistungsnachweis_${sanitizeFilename(report.docId)}_${safeCust}.docx`;
