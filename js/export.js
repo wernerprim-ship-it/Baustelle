@@ -1273,6 +1273,18 @@
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
                   border: { top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR, space: 4 } },
+                  spacing: { after: 40 },
+                  children: [
+                    new TextRun({
+                      text: 'E-Mail: Homepage: schreinerei-felten@t-online.de www.schreinerei-felten.com  Parkettdielen verlegt, geschliffen und mit Bona Domo  Wasserlack grundiert Sparkasse Trier  DE 48 5855 0130 0001 0876 59  (BIC TRISDE55XXX) USTD-ID-Nr. DE 309493189       St. Nr. Finanzamt: 4204031668 ',
+                      size: 13,
+                      color: SLATE_MUTED,
+                      font: 'Calibri',
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
                   children: [
                     new TextRun({
                       text: `${report.company.name || 'Schreinerei Edwin Felten'}  •  Beleg ${report.docId} vom ${germanDate}  •  Seite `,
