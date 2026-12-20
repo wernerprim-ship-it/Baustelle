@@ -77,7 +77,7 @@ const DEFAULT_CARPENTRY_SVG = `
 const QUALIFICATION_LEVELS = [ 
 { key: 'meister', label: 'Meister', shortLabel: 'Meister', badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200' }, 
 { key: 'geselle', label: 'Geselle', shortLabel: 'Geselle', badgeClass: 'bg-blue-50 text-blue-800 border-blue-200' }, 
-{ key: 'azubi', label: 'Auszubildender', shortLabel: 'Azubi', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' }, 
+{ key: 'azubi', label:   'Azubi', shortLabel: 'Azubi', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' }, 
 { key: 'pauschale', label: 'Pauschale', shortLabel: 'Pauschale', badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200' } 
 ]; 
 
