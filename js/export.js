@@ -1276,7 +1276,7 @@
                   spacing: { after: 40 },
                   children: [
                     new TextRun({
-                      text: 'Sparkasse Trier  DE 48 5855 0130 0001 0876 59  (BIC TRISDE55XXX) USTD-ID-Nr. DE 309493189       St. Nr. Finanzamt: 4204031668 ',
+                      text: 'E-Mail: Homepage: schreinerei-felten@t-online.de www.schreinerei-felten.com  Parkettdielen verlegt, geschliffen und mit Bona Domo  Wasserlack grundiert Sparkasse Trier  DE 48 5855 0130 0001 0876 59  (BIC TRISDE55XXX) USTD-ID-Nr. DE 309493189       St. Nr. Finanzamt: 4204031668 ',
                       size: 13,
                       color: SLATE_MUTED,
                       font: 'Calibri',
@@ -1370,6 +1370,7 @@
     if (report.showPrices) {
       lines.push(`Gesamtbetrag (inkl. ${totals.vatRate}% MwSt.): ${formatEuro(totals.totalGross)}`);
     }
+    lines.push('', 'Für Rückfragen bin ich jederzeit gerne persönlich für Sie da.');
     return lines.join('\n');
   }
 
