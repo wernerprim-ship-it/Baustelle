@@ -530,7 +530,7 @@
   }
 
   // ============================================================================
-  // WORD-EXPORT (.DOCX) - OPTIMIERTES LAYOUT OHNE SPALTE "SONSTIGES"
+  // WORD-EXPORT (.DOCX) - OPTIMIERTE KOPFZEILE & OHNE GITTERLINIEN
   // ============================================================================
 
   async function createWordBlobAndFilename(timeModeOverride = null) {
@@ -570,12 +570,20 @@
     const SLATE_MUTED = '64748B';
     const ZEBRA = 'F8FAFC';
     const BORDER_CLR = 'CBD5E1';
+    const BORDER_SOFT = 'E2E8F0';
     const GREEN_BG = 'ECFDF5';
     const GREEN_TXT = '065F46';
 
     const noBorders = {
       top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
       bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+    };
+
+    const horizontalOnlyBorder = {
+      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_SOFT },
       left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
       right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
     };
@@ -592,7 +600,7 @@
     const children = [];
 
     // --------------------------------------------------------------------------
-    // 1. BRIEFKOPF (Logo links, Firmendaten rechts)
+    // 1. BRIEFKOPF (Logo links 55%, Firmendaten rechts 45%)
     // --------------------------------------------------------------------------
     const logoSrc = report.company.logoDataUrl || getDefaultLogoDataUrl();
     const logoNorm = logoSrc ? await normalizeImageForOffice(logoSrc, 'png') : null;
@@ -659,7 +667,7 @@
           new TableRow({
             children: [
               new TableCell({
-                width: { size: 58, type: WidthType.PERCENTAGE },
+                width: { size: 55, type: WidthType.PERCENTAGE },
                 borders: {
                   ...noBorders,
                   bottom: { style: BorderStyle.SINGLE, size: 16, color: BRAND },
@@ -669,7 +677,7 @@
                 children: leftHeaderChildren,
               }),
               new TableCell({
-                width: { size: 42, type: WidthType.PERCENTAGE },
+                width: { size: 45, type: WidthType.PERCENTAGE },
                 borders: {
                   ...noBorders,
                   bottom: { style: BorderStyle.SINGLE, size: 16, color: BRAND },
@@ -755,16 +763,17 @@
     );
 
     // --------------------------------------------------------------------------
-    // 3. AUFTRAGSDATEN-KARTE (2-Spalten-Raster)
+    // 3. AUFTRAGSDATEN-KARTE (kompaktere Labelspalte 22%, keine Gitterlinien)
     // --------------------------------------------------------------------------
-    const buildMetaRow = (label, value) =>
+    const buildMetaRow = (label, value, isLast = false) =>
       new TableRow({
         children: [
           new TableCell({
-            width: { size: 26, type: WidthType.PERCENTAGE },
+            width: { size: 22, type: WidthType.PERCENTAGE },
             shading: { type: ShadingType.CLEAR, fill: ZEBRA },
-            borders: cellBorders,
-            margins: { top: 75, bottom: 75, left: 120, right: 100 },
+            borders: isLast ? noBorders : horizontalOnlyBorder,
+            margins: { top: 75, bottom: 75, left: 100, right: 80 },
+            verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
                 children: [new TextRun({ text: label, bold: true, size: 18, color: SLATE_TEXT, font: 'Calibri' })],
@@ -772,10 +781,11 @@
             ],
           }),
           new TableCell({
-            width: { size: 74, type: WidthType.PERCENTAGE },
+            width: { size: 78, type: WidthType.PERCENTAGE },
             shading: { type: ShadingType.CLEAR, fill: 'FFFFFF' },
-            borders: cellBorders,
-            margins: { top: 75, bottom: 75, left: 120, right: 120 },
+            borders: isLast ? noBorders : horizontalOnlyBorder,
+            margins: { top: 75, bottom: 75, left: 120, right: 100 },
+            verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
                 children: [new TextRun({ text: value || '-', size: 19, color: SLATE_DARK, font: 'Calibri' })],
@@ -788,17 +798,18 @@
     children.push(
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: noBorders,
         rows: [
           buildMetaRow('Kunde / Auftraggeber', report.kunde),
           buildMetaRow('Projekt / Bauvorhaben', report.projekt),
-          buildMetaRow('Einsatzort / Adresse', report.adresse),
+          buildMetaRow('Einsatzort / Adresse', report.adresse, true),
         ],
       }),
       new Paragraph({ text: '', spacing: { after: 180 } })
     );
 
     // --------------------------------------------------------------------------
-    // 4. POSITIONSTABELLE (OHNE SPALTE "SONSTIGES")
+    // 4. POSITIONSTABELLE (OHNE SPALTE "SONSTIGES" & OHNE GITTERLINIEN)
     // --------------------------------------------------------------------------
     const columns = [{ key: 'pos', label: 'Pos.', align: AlignmentType.CENTER, w: 6 }];
 
@@ -836,7 +847,7 @@
             new TableCell({
               width: { size: col.w, type: WidthType.PERCENTAGE },
               shading: { type: ShadingType.CLEAR, fill: BRAND },
-              borders: cellBorders,
+              borders: noBorders,
               margins: cellMargins,
               verticalAlign: VerticalAlign.CENTER,
               children: [
@@ -864,7 +875,7 @@
           children: [
             new TableCell({
               columnSpan: columns.length,
-              borders: cellBorders,
+              borders: horizontalOnlyBorder,
               margins: { top: 140, bottom: 140, left: 120, right: 120 },
               children: [
                 new Paragraph({
@@ -909,7 +920,7 @@
               return new TableCell({
                 width: { size: col.w, type: WidthType.PERCENTAGE },
                 shading: { type: ShadingType.CLEAR, fill: bg },
-                borders: cellBorders,
+                borders: horizontalOnlyBorder,
                 margins: cellMargins,
                 verticalAlign: VerticalAlign.TOP,
                 children: lines.map(
@@ -938,12 +949,13 @@
     children.push(
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: noBorders,
         rows: tableRows,
       })
     );
 
     // --------------------------------------------------------------------------
-    // 5. SUMMEN- & ABRECHNUNGSBLOCK
+    // 5. SUMMEN- & ABRECHNUNGSBLOCK (ebenfalls ohne vertikale Gitterlinien)
     // --------------------------------------------------------------------------
     const summaryRows = [
       new TableRow({
@@ -951,7 +963,7 @@
           new TableCell({
             width: { size: 65, type: WidthType.PERCENTAGE },
             shading: { type: ShadingType.CLEAR, fill: BRAND_SOFT },
-            borders: cellBorders,
+            borders: horizontalOnlyBorder,
             margins: { top: 90, bottom: 90, left: 120, right: 120 },
             children: [
               new Paragraph({
@@ -970,7 +982,7 @@
           new TableCell({
             width: { size: 35, type: WidthType.PERCENTAGE },
             shading: { type: ShadingType.CLEAR, fill: BRAND_SOFT },
-            borders: cellBorders,
+            borders: horizontalOnlyBorder,
             margins: { top: 90, bottom: 90, left: 120, right: 120 },
             children: [
               new Paragraph({
@@ -999,7 +1011,7 @@
               new TableCell({
                 width: { size: 65, type: WidthType.PERCENTAGE },
                 shading: { type: ShadingType.CLEAR, fill: isTotal ? GREEN_BG : 'FFFFFF' },
-                borders: cellBorders,
+                borders: isTotal ? noBorders : horizontalOnlyBorder,
                 margins: { top: 70, bottom: 70, left: 120, right: 120 },
                 children: [
                   new Paragraph({
@@ -1019,7 +1031,7 @@
               new TableCell({
                 width: { size: 35, type: WidthType.PERCENTAGE },
                 shading: { type: ShadingType.CLEAR, fill: isTotal ? GREEN_BG : 'FFFFFF' },
-                borders: cellBorders,
+                borders: isTotal ? noBorders : horizontalOnlyBorder,
                 margins: { top: 70, bottom: 70, left: 120, right: 120 },
                 children: [
                   new Paragraph({
@@ -1053,6 +1065,7 @@
       new Paragraph({ text: '', spacing: { after: 140 } }),
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: noBorders,
         rows: summaryRows,
       })
     );
