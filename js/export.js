@@ -1370,7 +1370,6 @@
     if (report.showPrices) {
       lines.push(`Gesamtbetrag (inkl. ${totals.vatRate}% MwSt.): ${formatEuro(totals.totalGross)}`);
     }
-    lines.push('', 'Für Rückfragen bin ich jederzeit gerne persönlich für Sie da.');
     return lines.join('\n');
   }
 
