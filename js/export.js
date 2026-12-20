@@ -66,6 +66,7 @@
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
+        const canvas = document.createElement('canvas');
         try {
           const w = img.naturalWidth || img.width || 400;
           const h = img.naturalHeight || img.height || 300;
@@ -74,7 +75,6 @@
           const targetW = Math.max(1, Math.round(w * scale));
           const targetH = Math.max(1, Math.round(h * scale));
 
-          const canvas = document.createElement('canvas');
           canvas.width = targetW;
           canvas.height = targetH;
           const ctx = canvas.getContext('2d');
@@ -88,6 +88,8 @@
           const mime = preferredType === 'jpeg' ? 'image/jpeg' : 'image/png';
           const outDataUrl = canvas.toDataURL(mime, 0.88);
           const base64 = outDataUrl.split(',')[1];
+          canvas.width = 0;
+          canvas.height = 0;
           resolve({
             base64,
             dataUrl: outDataUrl,
@@ -96,6 +98,8 @@
             height: targetH,
           });
         } catch (err) {
+          canvas.width = 0;
+          canvas.height = 0;
           console.warn('Bildkonvertierung fehlgeschlagen:', err);
           resolve(null);
         }
@@ -177,6 +181,7 @@
     workbook.created = new Date();
 
     const sheet = workbook.addWorksheet('Leistungsnachweis', {
+      views: [{ showGridLines: false }],
       pageSetup: {
         paperSize: 9,
         orientation: 'landscape',
@@ -450,7 +455,9 @@
     }
 
     if (report.photos.length > 0) {
-      const photoSheet = workbook.addWorksheet('Foto-Dokumentation');
+      const photoSheet = workbook.addWorksheet('Foto-Dokumentation', {
+        views: [{ showGridLines: false }],
+      });
       photoSheet.columns = [{ width: 10 }, { width: 48 }, { width: 45 }];
 
       photoSheet.mergeCells('A1:C1');
@@ -530,7 +537,7 @@
   }
 
   // ============================================================================
-  // WORD-EXPORT (.DOCX) - OPTIMIERTE KOPFZEILE & OHNE GITTERLINIEN
+  // WORD-EXPORT (.DOCX) - OPTIMIERTE KOPFZEILE, CANT-SPLIT & FOTO-ASPECT-FIX
   // ============================================================================
 
   async function createWordBlobAndFilename(timeModeOverride = null) {
@@ -588,11 +595,11 @@
       right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
     };
 
-    const cellBorders = {
-      top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
-      bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
-      left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
-      right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_CLR },
+    const softBoxBorders = {
+      top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_SOFT },
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_SOFT },
+      left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_SOFT },
+      right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_SOFT },
     };
 
     const cellMargins = { top: 90, bottom: 90, left: 110, right: 110 };
@@ -665,6 +672,7 @@
         borders: noBorders,
         rows: [
           new TableRow({
+            cantSplit: true,
             children: [
               new TableCell({
                 width: { size: 55, type: WidthType.PERCENTAGE },
@@ -703,6 +711,7 @@
         borders: noBorders,
         rows: [
           new TableRow({
+            cantSplit: true,
             children: [
               new TableCell({
                 width: { size: 65, type: WidthType.PERCENTAGE },
@@ -767,6 +776,7 @@
     // --------------------------------------------------------------------------
     const buildMetaRow = (label, value, isLast = false) =>
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: 22, type: WidthType.PERCENTAGE },
@@ -811,13 +821,13 @@
     // --------------------------------------------------------------------------
     // 4. POSITIONSTABELLE (OHNE SPALTE "SONSTIGES" & OHNE GITTERLINIEN)
     // --------------------------------------------------------------------------
-    const columns = [{ key: 'pos', label: 'Pos.', align: AlignmentType.CENTER, w: 6 }];
+    const columns = [{ key: 'pos', label: 'Pos.', align: AlignmentType.CENTER, w: 5 }];
 
     if (timeMode === 'full') {
       columns.push(
         { key: 'start', label: 'Start', align: AlignmentType.CENTER, w: 8 },
         { key: 'end', label: 'Ende', align: AlignmentType.CENTER, w: 8 },
-        { key: 'pause', label: 'Pause', align: AlignmentType.CENTER, w: 7 },
+        { key: 'pause', label: 'Pause', align: AlignmentType.CENTER, w: 6 },
         { key: 'dur', label: 'Dauer', align: AlignmentType.CENTER, w: 12 }
       );
     } else if (timeMode === 'duration_only') {
@@ -842,6 +852,7 @@
     const tableRows = [
       new TableRow({
         tableHeader: true,
+        cantSplit: true,
         children: columns.map(
           (col) =>
             new TableCell({
@@ -872,6 +883,7 @@
     if (report.positions.length === 0) {
       tableRows.push(
         new TableRow({
+          cantSplit: true,
           children: [
             new TableCell({
               columnSpan: columns.length,
@@ -914,6 +926,7 @@
 
         tableRows.push(
           new TableRow({
+            cantSplit: true,
             children: columns.map((col) => {
               const rawVal = String(valueMap[col.key] ?? '-');
               const lines = rawVal.split(/\r?\n/);
@@ -959,6 +972,7 @@
     // --------------------------------------------------------------------------
     const summaryRows = [
       new TableRow({
+        cantSplit: true,
         children: [
           new TableCell({
             width: { size: 65, type: WidthType.PERCENTAGE },
@@ -1007,6 +1021,7 @@
       const addPriceRow = (lbl, val, isTotal = false) => {
         summaryRows.push(
           new TableRow({
+            cantSplit: true,
             children: [
               new TableCell({
                 width: { size: 65, type: WidthType.PERCENTAGE },
@@ -1071,7 +1086,7 @@
     );
 
     // --------------------------------------------------------------------------
-    // 6. UNTERSCHRIFTEN
+    // 6. UNTERSCHRIFTEN (weicher Rahmen, cantSplit)
     // --------------------------------------------------------------------------
     children.push(
       new Paragraph({
@@ -1123,7 +1138,7 @@
       );
 
       return new TableCell({
-        borders: cellBorders,
+        borders: softBoxBorders,
         width: { size: 50, type: WidthType.PERCENTAGE },
         margins: { top: 100, bottom: 100, left: 140, right: 140 },
         children: cellChildren,
@@ -1135,6 +1150,7 @@
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [
           new TableRow({
+            cantSplit: true,
             children: [
               buildSigCell(`Auftragnehmer (${report.company.name || 'Firma'})`, report.sigPlaceContractor, sig1Img),
               buildSigCell('Auftraggeber (Kunde)', report.sigPlaceCustomer, sig2Img),
@@ -1145,7 +1161,7 @@
     );
 
     // --------------------------------------------------------------------------
-    // 7. FOTO-DOKUMENTATION (Eigene Seite)
+    // 7. FOTO-DOKUMENTATION (Eigene Seite, cantSplit & Hochformat-Aspect-Fix)
     // --------------------------------------------------------------------------
     if (report.photos.length > 0) {
       children.push(
@@ -1171,8 +1187,15 @@
         if (norm) {
           const bytes = dataUrlToUint8Array(norm.dataUrl);
           const aspect = norm.width / Math.max(1, norm.height);
-          const w = 390;
-          const h = Math.min(260, Math.round(w / aspect));
+          const maxW = 390;
+          const maxH = 260;
+          let w = maxW;
+          let h = Math.round(w / aspect);
+          if (h > maxH) {
+            h = maxH;
+            w = Math.round(h * aspect);
+          }
+
           const tagStr = ph.tag ? `[${ph.tag}] ` : '';
           const metaStr = [ph.timestamp, ph.gpsText ? `GPS: ${ph.gpsText}` : ''].filter(Boolean).join(' • ');
 
@@ -1181,9 +1204,10 @@
               width: { size: 100, type: WidthType.PERCENTAGE },
               rows: [
                 new TableRow({
+                  cantSplit: true,
                   children: [
                     new TableCell({
-                      borders: cellBorders,
+                      borders: softBoxBorders,
                       shading: { type: ShadingType.CLEAR, fill: ZEBRA },
                       margins: { top: 120, bottom: 120, left: 120, right: 120 },
                       children: [
