@@ -1160,6 +1160,48 @@
       })
     );
 
+
+
+ children.push(
+ new Table({
+ width: { size: 100, type: WidthType.PERCENTAGE },
+ rows: [
+ new TableRow({
+ cantSplit: true,
+ children: [
+ buildSigCell(`Auftragnehmer (${report.company.name || 'Firma'})`, report.sigPlaceContractor, sig1Img),
+ buildSigCell('Auftraggeber (Kunde)', report.sigPlaceCustomer, sig2Img),
+ ],
+ }),
+ ],
+ }),
+ new Paragraph({
+ children: [
+ new TextRun({
+ text: 'Für Rückfragen bin ich jederzeit gerne persönlich für Sie da.',
+ size: 18,
+ color: SLATE_TEXT,
+ font: 'Calibri',
+ }),
+ ],
+ spacing: { before: 240, after: 180 }, // after: 180 erzeugt die Leerzeile
+ }),
+ new Paragraph({
+ children: [
+ new TextRun({
+ text: 'Edwin Felten',
+ bold: true,
+ size: 18,
+ color: SLATE_DARK,
+ font: 'Calibri',
+ }),
+ ],
+ spacing: { after: 120 },
+ })
+ );
+
+
+
     // --------------------------------------------------------------------------
     // 7. FOTO-DOKUMENTATION (Eigene Seite, cantSplit & Hochformat-Aspect-Fix)
     // --------------------------------------------------------------------------
