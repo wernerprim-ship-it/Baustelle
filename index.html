@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <title>Leistungsnachweis 13-12-26 Cloud</title>
+  <title>Leistungsnachweis 19-12-26 </title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -815,6 +815,8 @@ Wähle eine zuvor exportierte <code class="px-1 py-0.5 bg-slate-100 rounded text
 </div> 
 </div> 
 </div> 
+
+</div>
 
 <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-white flex items-center justify-between gap-3 text-xs text-slate-500 pb-safe"> 
 <span class="truncate">Offline &amp; Cloud synchronisiert</span> 
@@ -1708,6 +1710,19 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
       fsCanvas.addEventListener('touchmove', moveDraw, { passive: false });
       fsCanvas.addEventListener('touchend', endDraw);
 
+      // Hilfsfunktion: Canvas proportional & zentriert kopieren (verhindert Verzerrung)
+      const drawContained = (targetCtx, srcCanvas, dstW, dstH) => {
+        const srcW = srcCanvas.width;
+        const srcH = srcCanvas.height;
+        if (!srcW || !srcH || !dstW || !dstH) return;
+        const scale = Math.min(dstW / srcW, dstH / srcH);
+        const drawW = srcW * scale;
+        const drawH = srcH * scale;
+        const offsetX = (dstW - drawW) / 2;
+        const offsetY = (dstH - drawH) / 2;
+        targetCtx.drawImage(srcCanvas, offsetX, offsetY, drawW, drawH);
+      };
+
       document.querySelectorAll('[data-open-sig-fs]').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeRole = btn.getAttribute('data-open-sig-fs');
@@ -1724,7 +1739,7 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
             const srcCanvas = document.getElementById(`sig-canvas-${activeRole}`);
             if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
               const rect = fsCanvas.getBoundingClientRect();
-              ctx.drawImage(srcCanvas, 0, 0, rect.width, rect.height);
+              drawContained(ctx, srcCanvas, rect.width, rect.height);
             }
           });
         });
@@ -1746,33 +1761,44 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 
       document.getElementById('btn-sig-fs-apply')?.addEventListener('click', () => {
         if (!activeRole) return;
-        const targetCanvas = document.getElementById(`sig-canvas-${activeRole}`);
-        const toggleBtn = document.getElementById(`btn-toggle-sig-${activeRole}`);
-        if (targetCanvas) {
-          // Falls gesperrt, kurz entsperren, damit media.js/app.js den Zustand erkennt
-          if (targetCanvas.classList.contains('sig-locked') && toggleBtn) {
-            toggleBtn.click();
-          }
-          const tCtx = targetCanvas.getContext('2d');
-          const tRect = targetCanvas.getBoundingClientRect();
-          const dpr = window.devicePixelRatio || 1;
-          if (targetCanvas.width === 0) {
-            targetCanvas.width = tRect.width * dpr;
-            targetCanvas.height = tRect.height * dpr;
-          }
-          tCtx.save();
-          tCtx.setTransform(1, 0, 0, 1, 0, 0);
-          tCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
-          tCtx.drawImage(fsCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
-          tCtx.restore();
+        const role = activeRole;
+        const targetCanvas = document.getElementById(`sig-canvas-${role}`);
+        const toggleBtn = document.getElementById(`btn-toggle-sig-${role}`);
 
-          // Placeholder ausblenden & Lösch-Button einblenden
-          document.getElementById(`sig-placeholder-${activeRole}`)?.classList.add('hidden');
-          document.getElementById(`btn-clear-sig-${activeRole}`)?.classList.remove('hidden');
-          targetCanvas.dispatchEvent(new Event('mouseup', { bubbles: true }));
+        const copyToTarget = () => {
+          if (targetCanvas) {
+            const tCtx = targetCanvas.getContext('2d');
+            const tRect = targetCanvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            if (targetCanvas.width === 0 || targetCanvas.height === 0) {
+              targetCanvas.width = tRect.width * dpr;
+              targetCanvas.height = tRect.height * dpr;
+            }
+            tCtx.save();
+            tCtx.setTransform(1, 0, 0, 1, 0, 0);
+            tCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+            drawContained(tCtx, fsCanvas, targetCanvas.width, targetCanvas.height);
+            tCtx.restore();
+
+            // Placeholder ausblenden & Lösch-Button einblenden
+            document.getElementById(`sig-placeholder-${role}`)?.classList.add('hidden');
+            document.getElementById(`btn-clear-sig-${role}`)?.classList.remove('hidden');
+
+            // Sowohl pointerup als auch mouseup auslösen (kompatibel mit media.js / app.js)
+            targetCanvas.dispatchEvent(new Event('pointerup', { bubbles: true }));
+            targetCanvas.dispatchEvent(new Event('mouseup', { bubbles: true }));
+          }
+          vibrate(25);
+          closeFs();
+        };
+
+        // Falls gesperrt, erst entsperren und einen Frame warten, bevor gezeichnet wird
+        if (targetCanvas && targetCanvas.classList.contains('sig-locked') && toggleBtn) {
+          toggleBtn.click();
+          requestAnimationFrame(copyToTarget);
+        } else {
+          copyToTarget();
         }
-        vibrate(25);
-        closeFs();
       });
     }
   });
