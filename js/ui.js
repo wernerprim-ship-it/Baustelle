@@ -1949,6 +1949,42 @@ stopActiveSpeech();
 } 
 } 
 
+
+// Fehlende Render-Funktion für Stammdaten (Bugfix)
+function renderMasterDataUI() {
+  const custCountEl = document.getElementById('md-count-customers');
+  const projCountEl = document.getElementById('md-count-projects');
+  if (custCountEl) custCountEl.textContent = String((masterData.customers || []).length);
+  if (projCountEl) projCountEl.textContent = String((masterData.projects || []).length);
+
+  if (typeof renderCustomerMasterList === 'function') {
+    renderCustomerMasterList(document.getElementById('md-cust-search')?.value || '');
+  }
+  if (typeof renderProjectMasterList === 'function') {
+    renderProjectMasterList(document.getElementById('md-proj-search')?.value || '');
+  }
+  if (typeof renderCompanyForm === 'function') {
+    renderCompanyForm();
+  }
+  if (typeof renderNumberingSettings === 'function') {
+    renderNumberingSettings();
+  }
+
+  const b = masterData.billing || DEFAULT_BILLING_DATA;
+  const r = b.rates || DEFAULT_BILLING_DATA.rates;
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val ?? '';
+  };
+  setVal('bill-rate-meister', r.meister ?? 60);
+  setVal('bill-rate-geselle', r.geselle ?? b.hourlyRate ?? 50);
+  setVal('bill-rate-azubi', r.azubi ?? 42);
+  setVal('bill-rate-pauschale', r.pauschale ?? 25);
+  setVal('bill-vat-rate', b.vatRate ?? 19);
+  setVal('bill-travel-flat', b.travelFlat ?? 25);
+  setVal('bill-km-rate', b.kmRate ?? 0.5);
+}
+
 function openMasterDataDrawer(defaultTab = 'customers') { 
 renderMasterDataUI(); 
 switchMasterDataTab(defaultTab); 
