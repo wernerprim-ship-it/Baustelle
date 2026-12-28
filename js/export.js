@@ -171,18 +171,6 @@
     }
 
     const report = getActiveReportSnapshot();
-	
-	
-	const onlyLv = Boolean(document.getElementById('hub-filter-lv-only')?.checked ?? report.wordOnlyLv);
-if (onlyLv) {
-  const filteredRaw = (currentReport.positionen || []).filter((p) => (p.lv === 'N' ? 'N' : 'J') === 'J');
-  if (filteredRaw.length === 0) {
-    throw new Error('Keine Positionen mit LV = J für die Word-Ausgabe vorhanden.');
-  }
-  report.positions = report.positions.filter((p) => p.lv === 'J');
-  report.totals = getReportBillingTotals({ ...currentReport, positionen: filteredRaw });
-}
-	
     const onlyLv = Boolean(document.getElementById('hub-filter-lv-only')?.checked ?? report.wordOnlyLv);
 
     if (onlyLv) {
@@ -582,6 +570,15 @@ if (onlyLv) {
     } = window.docx;
 
     const report = getActiveReportSnapshot();
+    const onlyLv = Boolean(document.getElementById('hub-filter-lv-only')?.checked ?? report.wordOnlyLv);
+    if (onlyLv) {
+      const filteredRaw = (currentReport.positionen || []).filter((p) => (p.lv === 'N' ? 'N' : 'J') === 'J');
+      if (filteredRaw.length === 0) {
+        throw new Error('Keine Positionen mit LV = J für die Word-Ausgabe vorhanden.');
+      }
+      report.positions = report.positions.filter((p) => p.lv === 'J');
+      report.totals = getReportBillingTotals({ ...currentReport, positionen: filteredRaw });
+    }
     const totals = report.totals;
     const germanDate = formatDateGerman(report.datum);
     const timeMode = timeModeOverride || report.timeMode || 'full';
@@ -1073,6 +1070,67 @@ if (onlyLv) {
         ],
       }),
     ];
+
+    // Aufschlüsselung der Arbeitszeiten (und ggf. Pauschalen) nach Qualifikation
+    const byQual = totals.byQualification || {};
+    const qualOrder = [
+      { key: 'meister', label: 'Meister' },
+      { key: 'geselle', label: 'Geselle' },
+      { key: 'azubi', label: 'Auszubildender' },
+      { key: 'pauschale', label: 'Pauschale' },
+    ];
+    qualOrder.forEach(({ key, label }) => {
+      const entry = byQual[key];
+      if (!entry) return;
+      const isFlat = Boolean(entry.isFlat || key === 'pauschale');
+      if (isFlat ? entry.count <= 0 : entry.minutes <= 0) return;
+
+      const rightText = isFlat
+        ? `${entry.count}× Pauschale${showPrices ? ` (${formatEuro(entry.laborNet)})` : ''}`
+        : `${formatHHMM(entry.minutes)} Std.  (${formatDecimalHours(entry.minutes)} h)${showPrices ? `  —  ${formatEuro(entry.laborNet)}` : ''}`;
+
+      summaryRows.push(
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: sumLeftW, type: WidthType.DXA },
+              borders: cellBorders,
+              margins: { top: 60, bottom: 60, left: 200, right: 120 },
+              children: [
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: `davon ${label} (${entry.count} Pos.)`,
+                      size: 17,
+                      color: SLATE_MUTED,
+                      font: 'Calibri',
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: sumRightW, type: WidthType.DXA },
+              borders: cellBorders,
+              margins: { top: 60, bottom: 60, left: 120, right: 120 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  children: [
+                    new TextRun({
+                      text: rightText,
+                      size: 17,
+                      color: SLATE_MUTED,
+                      font: 'Calibri',
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        })
+      );
+    });
 
     if (showPrices) {
       const addPriceRow = (lbl, val, isTotal = false) => {
