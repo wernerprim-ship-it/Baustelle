@@ -229,3 +229,105 @@ export function importBackupFile(file, mode = 'merge') {
         reader.readAsText(file, 'utf-8');
     });
 }
+
+
+/**
+ * Globaler IndexedDB-Wrapper (idbStore)
+ * Behebt: "ReferenceError: idbStore is not defined"
+ * Verwendet in media.js, ui.js und app.js
+ */
+const IDB_DB_NAME = 'SchreinereiLeistungsnachweisDB';
+const IDB_STORE_NAME = 'keyval';
+const IDB_VERSION = 1;
+
+function openIdbDatabase() {
+    return new Promise((resolve, reject) => {
+        if (typeof indexedDB === 'undefined') {
+            return reject(new Error('IndexedDB ist in diesem Browser nicht verfügbar.'));
+        }
+        const request = indexedDB.open(IDB_DB_NAME, IDB_VERSION);
+        request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
+                db.createObjectStore(IDB_STORE_NAME);
+            }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('IndexedDB konnte nicht geöffnet werden.'));
+        request.onblocked = () => reject(new Error('IndexedDB ist durch einen anderen Tab blockiert.'));
+    });
+}
+
+export const idbStore = {
+    async get(key) {
+        try {
+            const db = await openIdbDatabase();
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE_NAME, 'readonly');
+                const store = tx.objectStore(IDB_STORE_NAME);
+                const req = store.get(key);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error || new Error('IndexedDB Lesefehler'));
+                tx.onabort = () => reject(tx.error || new Error('IndexedDB Transaktion abgebrochen'));
+            });
+        } catch (err) {
+            console.warn('idbStore.get Fallback auf localStorage:', err);
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : undefined;
+            } catch {
+                return undefined;
+            }
+        }
+    },
+
+    async set(key, value) {
+        try {
+            const db = await openIdbDatabase();
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
+                const store = tx.objectStore(IDB_STORE_NAME);
+                const req = store.put(value, key);
+                tx.oncomplete = () => resolve(true);
+                req.onerror = () => reject(req.error || new Error('IndexedDB Schreibfehler'));
+                tx.onerror = () => reject(tx.error || new Error('IndexedDB Transaktionsfehler'));
+                tx.onabort = () => reject(tx.error || new Error('IndexedDB Transaktion abgebrochen'));
+            });
+        } catch (err) {
+            console.warn('idbStore.set Fallback auf localStorage:', err);
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+                return true;
+            } catch (lsErr) {
+                console.error('Speichern fehlgeschlagen (IndexedDB & localStorage):', lsErr);
+                throw lsErr;
+            }
+        }
+    },
+
+    async delete(key) {
+        try {
+            const db = await openIdbDatabase();
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
+                const store = tx.objectStore(IDB_STORE_NAME);
+                const req = store.delete(key);
+                tx.oncomplete = () => resolve(true);
+                req.onerror = () => reject(req.error || new Error('IndexedDB Löschfehler'));
+                tx.onabort = () => reject(tx.error || new Error('IndexedDB Transaktion abgebrochen'));
+            });
+        } catch (err) {
+            console.warn('idbStore.delete Fallback auf localStorage:', err);
+            try {
+                localStorage.removeItem(key);
+                return true;
+            } catch {
+                return false;
+            }
+        }
+    }
+};
+
+if (typeof window !== 'undefined') {
+    window.idbStore = idbStore;
+}
