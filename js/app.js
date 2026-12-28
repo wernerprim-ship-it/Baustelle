@@ -1563,3 +1563,11 @@ document.addEventListener('focusin', (e) => {
     }, 320);
   }
 });
+
+// CSV-Export Button verknüpfen (ohne Fotos)
+const btnExportCsv = document.getElementById('btn-export-csv');
+if (btnExportCsv) {
+  btnExportCsv.addEventListener('click', () => {
+    if (typeof exportToCsv === 'function') exportToCsv();
+  });
+}
