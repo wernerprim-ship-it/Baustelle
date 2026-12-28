@@ -12,7 +12,7 @@ const STORAGE_KEY = 'stundenzettel_nachweise_v1';
  * Alle Nachweise aus dem localStorage laden
  * @returns {Array<Object>}
  */
-export function loadNachweise() {
+function loadNachweise() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return [];
@@ -28,7 +28,7 @@ export function loadNachweise() {
  * Alle Nachweise im localStorage speichern
  * @param {Array<Object>} nachweise
  */
-export function saveNachweise(nachweise) {
+function saveNachweise(nachweise) {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(nachweise));
         return true;
@@ -42,7 +42,7 @@ export function saveNachweise(nachweise) {
  * Einen einzelnen Nachweis speichern oder aktualisieren
  * @param {Object} nachweis
  */
-export function saveSingleNachweis(nachweis) {
+function saveSingleNachweis(nachweis) {
     if (!nachweis || !nachweis.id) {
         throw new Error('Nachweis benötigt eine eindeutige ID.');
     }
@@ -106,7 +106,7 @@ function getDateStamp() {
  * Gesamtsicherung aller Nachweise als JSON exportieren
  * @param {Array<Object>} [nachweiseOverride] - Optional: aktuelle Liste aus dem App-State
  */
-export function exportBackupAll(nachweiseOverride = null) {
+function exportBackupAll(nachweiseOverride = null) {
     const daten = Array.isArray(nachweiseOverride) ? nachweiseOverride : loadNachweise();
     const payload = {
         app: 'Stundenzettel',
@@ -125,7 +125,7 @@ export function exportBackupAll(nachweiseOverride = null) {
  * EINZELNEN Nachweis als JSON exportieren
  * @param {Object|string} nachweisOrId - Entweder das Nachweis-Objekt oder dessen ID
  */
-export function exportBackupSingle(nachweisOrId) {
+function exportBackupSingle(nachweisOrId) {
     let nachweis = null;
 
     if (typeof nachweisOrId === 'object' && nachweisOrId !== null) {
@@ -162,7 +162,7 @@ export function exportBackupSingle(nachweisOrId) {
  * @param {'merge'|'replace'} [mode='merge']
  * @returns {Promise<{type: 'single'|'full', importedCount: number, totalCount: number, nachweise: Array<Object>}>}
  */
-export function importBackupFile(file, mode = 'merge') {
+function importBackupFile(file, mode = 'merge') {
     return new Promise((resolve, reject) => {
         if (!file) {
             return reject(new Error('Keine Datei ausgewählt.'));
@@ -258,7 +258,7 @@ function openIdbDatabase() {
     });
 }
 
-export const idbStore = {
+const idbStore = {
     async get(key) {
         try {
             const db = await openIdbDatabase();
