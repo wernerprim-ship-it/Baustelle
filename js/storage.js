@@ -437,3 +437,16 @@ function exportFullBackup() {
     renderBackupStats();
     if (typeof showToast === 'function') showToast(`Gesamtsicherung (${savedReports.length} Nachweise) heruntergeladen.`, 'success');
 }
+if (typeof window !== 'undefined') {
+    window.loadAllStorage = loadAllStorage;
+    window.saveDraft = saveDraft;
+    window.saveMasterData = saveMasterData;
+    window.saveUiPrefs = saveUiPrefs;
+    window.isReportDirtyComparedToSaved = isReportDirtyComparedToSaved;
+    window.updateStorageQuotaUI = updateStorageQuotaUI;
+    window.renderBackupStats = renderBackupStats;
+    window.exportSingleReportBackup = exportSingleReportBackup;
+    window.exportBackupSingle = exportBackupSingle;
+    window.exportMasterDataBackup = exportMasterDataBackup;
+    window.exportFullBackup = exportFullBackup;
+}
