@@ -12,9 +12,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
   <title>Leistungsnachweis 28.12.26</title>
-  <link rel="icon" href="data:,">
-
-  
+<link rel="icon" href="data:,">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -221,7 +219,7 @@
 <!-- Datei-Exporte & Druck --> 
 <div class="space-y-2"> 
 <div class="text-xs font-bold text-slate-700">1. Datei herunterladen oder drucken</div> 
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"> 
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"> 
 <button id="hub-btn-word" type="button" class="flex items-center sm:flex-col sm:items-start gap-3 sm:gap-1.5 p-3 min-h-[48px] rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-left transition-soft"> 
 <div class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0"> 
 <i data-lucide="file-text" class="w-4 h-4"></i> 
@@ -250,7 +248,17 @@
 <div class="text-xs font-bold text-slate-900">DIN-A4 / PDF</div> 
 <div class="text-[10px] text-slate-600">Druckansicht</div> 
 </div> 
-</button> 
+</button>
+<button id="btn-export-csv" type="button" class="flex items-center sm:flex-col sm:items-start gap-3 sm:gap-1.5 p-3 min-h-[48px] rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-left transition-soft">
+<div class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-amber-600 text-white flex items-center justify-center shrink-0">
+<i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+</div>
+<div>
+<div class="text-xs font-bold text-slate-900">CSV (.csv)</div>
+<div class="text-[10px] text-slate-600">Ohne Fotos (Excel-DE)</div>
+</div>
+</button>
+ 
 </div> 
 </div> 
 
