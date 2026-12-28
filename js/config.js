@@ -160,3 +160,26 @@ const elViewTableWrapper = document.getElementById('view-table-wrapper');
 const elViewCardsWrapper = document.getElementById('view-cards-wrapper'); 
 const elTableBody        = document.getElementById('positions-table-body'); 
 
+
+
+// --- Fehlende Standard-Konstanten (Bugfix) ---
+const DEFAULT_UI_PREFS = typeof uiPrefs !== 'undefined' ? { ...uiPrefs } : {};
+
+const DEFAULT_QUALIFICATION_RATES = (typeof DEFAULT_BILLING_DATA !== 'undefined' && DEFAULT_BILLING_DATA.rates)
+  ? { ...DEFAULT_BILLING_DATA.rates }
+  : { meister: 60, geselle: 50, azubi: 42, pauschale: 25 };
+
+const DEFAULT_MASTER_DATA = {
+  company: typeof DEFAULT_COMPANY_DATA !== 'undefined' ? { ...DEFAULT_COMPANY_DATA } : {},
+  billing: {
+    ...(typeof DEFAULT_BILLING_DATA !== 'undefined' ? DEFAULT_BILLING_DATA : {}),
+    rates: { ...DEFAULT_QUALIFICATION_RATES }
+  },
+  customers: [],
+  projects: [],
+  numbering: {
+    prefix: `${new Date().getFullYear()}-`,
+    nextNumber: 1,
+    padLength: 3
+  }
+};
