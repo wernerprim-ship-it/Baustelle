@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <title>Leistungsnachweis</title>
+  <title>Leistungsnachweis 28.12.26</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -65,7 +65,7 @@
 </head>
 
 
-<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-36 lg:pb-8"> 
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 pb-44 lg:pb-8"> 
 
 <!-- Autocomplete-Datenlisten --> 
 <datalist id="list-kunden"></datalist> 
@@ -91,7 +91,7 @@
           <p id="sig-fs-subtitle" class="text-[11px] text-slate-500 truncate">Bitte mit Finger oder Stift unterschreiben</p>
         </div>
       </div>
-      <button id="btn-sig-fs-close" type="button" aria-label="Großansicht schließen" class="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200/70 transition-soft" title="Abbrechen">
+      <button id="btn-sig-fs-close" type="button" aria-label="Großansicht schließen" class="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-200/70 transition-soft" title="Abbrechen (Esc)">
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
     </div>
@@ -1288,23 +1288,23 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 </div> 
 </div> 
 
-<!-- ANSICHT A: Tabellenansicht (Desktop & Tablet) --> 
+<!-- ANSICHT A: Tabellenansicht (Desktop & Tablet) - optimierte Spaltenbreiten inkl. LV --> 
 <div id="view-table-wrapper" class="overflow-x-auto"> 
 <table class="w-full text-left border-collapse"> 
 <thead> 
-<tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600"> 
-<th class="py-2.5 px-2.5 w-14 text-center">Pos.</th> 
-<th class="py-2.5 px-2.5 w-32">Startzeit</th> 
-<th class="py-2.5 px-2.5 w-32">Endezeit</th> 
-<th class="py-2.5 px-2.5 w-24">Pause (Min.)</th> 
-<th class="py-2.5 px-2.5 w-32">Arbeitszeit</th> 
-<th class="py-2.5 px-2.5 w-36">Qualifikation</th> 
-<th class="py-2.5 px-2.5 min-w-[190px]">Tätigkeit</th> 
-<th class="py-2.5 px-2.5 min-w-[170px]">Material</th> 
-<th class="py-2.5 px-2.5 min-w-[140px]">Sonstiges</th> 
-<th class="py-2.5 px-2 w-14 text-center" title="Leistungsverzeichnis (J = Ja, N = Nein)">LV</th> 
-<th class="py-2.5 px-2.5 w-32 text-center no-print">Aktion</th> 
-</tr> 
+  <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-600"> 
+    <th class="py-2.5 px-1.5 w-11 text-center">Pos.</th> 
+    <th class="py-2.5 px-1.5 w-28">Startzeit</th> 
+    <th class="py-2.5 px-1.5 w-28">Endezeit</th> 
+    <th class="py-2.5 px-1.5 w-20 text-center">Pause (Min.)</th> 
+    <th class="py-2.5 px-1.5 w-24">Arbeitszeit</th> 
+    <th class="py-2.5 px-1.5 w-32">Qualifikation</th> 
+    <th class="py-2.5 px-2 min-w-[145px]">Tätigkeit</th> 
+    <th class="py-2.5 px-2 min-w-[125px]">Material</th> 
+    <th class="py-2.5 px-2 min-w-[105px]">Sonstiges</th> 
+    <th class="py-2.5 px-1.5 w-12 text-center" title="Leistungsverzeichnis (J = Ja, N = Nein)">LV</th> 
+    <th class="py-2.5 px-1.5 w-28 text-center no-print">Aktion</th> 
+  </tr> 
 </thead> 
 <tbody id="positions-table-body" class="divide-y divide-slate-200 text-sm"></tbody> 
 </table> 
@@ -1610,10 +1610,10 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 </div> 
 </div> 
 
-<!-- Anwendungslogik --> 
+<!-- Anwendungslogik (mit Cache-Buster für ui.js) --> 
 <script defer src="js/config.js"></script>
 <script defer src="js/storage.js"></script>
-<script defer src="js/ui.js"></script>
+<script defer src="js/ui.js?v=2"></script>
 <script defer src="js/media.js"></script>
 <script defer src="js/export.js"></script>
 <script type="module" src="js/cloud.js"></script>
@@ -1666,13 +1666,14 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
       });
     }
 
-    // 4. Vollbild-Unterschriften-Overlay
+    // 4. Vollbild-Unterschriften-Overlay (inkl. wasCleared-Fix & Escape-Taste)
     const fsModal = document.getElementById('sig-fullscreen-modal');
     const fsCanvas = document.getElementById('sig-fullscreen-canvas');
     const fsTitle = document.getElementById('sig-fs-title');
     let activeRole = null;
     let drawing = false;
     let hasDrawn = false;
+    let wasCleared = false;
     let lastPt = null;
 
     const drawContained = (targetCtx, srcCanvas, dstW, dstH) => {
@@ -1724,14 +1725,13 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
     };
 
     if (fsModal && fsCanvas) {
-      const ctx = fsCanvas.getContext('2d');
-
       const startDraw = (e) => {
         e.preventDefault();
         const pt = getPos(e);
         if (!pt) return;
         drawing = true;
         hasDrawn = true;
+        wasCleared = false;
         lastPt = pt;
       };
       const moveDraw = (e) => {
@@ -1739,6 +1739,7 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
         e.preventDefault();
         const pt = getPos(e);
         if (!pt || !lastPt) return;
+        const ctx = fsCanvas.getContext('2d');
         ctx.beginPath();
         ctx.moveTo(lastPt.x, lastPt.y);
         ctx.lineTo(pt.x, pt.y);
@@ -1764,10 +1765,27 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
         }
       });
 
+      const closeFs = () => {
+        fsModal.classList.add('hidden');
+        fsModal.classList.remove('flex');
+        document.body.style.overflow = '';
+        activeRole = null;
+        hasDrawn = false;
+        wasCleared = false;
+      };
+
+      // Escape-Taste zum Schließen der Großansicht
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !fsModal.classList.contains('hidden')) {
+          closeFs();
+        }
+      });
+
       document.querySelectorAll('[data-open-sig-fs]').forEach((btn) => {
         btn.addEventListener('click', () => {
           activeRole = btn.getAttribute('data-open-sig-fs');
           hasDrawn = false;
+          wasCleared = false;
           if (fsTitle) {
             fsTitle.textContent = activeRole === 'customer'
               ? 'Unterschrift Auftraggeber (Kunde)'
@@ -1781,6 +1799,7 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
             resizeFsCanvas(false);
             const srcCanvas = document.getElementById(`sig-canvas-${activeRole}`);
             if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
+              const ctx = fsCanvas.getContext('2d');
               const rect = fsCanvas.getBoundingClientRect();
               drawContained(ctx, srcCanvas, rect.width, rect.height);
             }
@@ -1788,32 +1807,34 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
         });
       });
 
-      const closeFs = () => {
-        fsModal.classList.add('hidden');
-        fsModal.classList.remove('flex');
-        document.body.style.overflow = '';
-        activeRole = null;
-        hasDrawn = false;
-      };
-
       document.getElementById('btn-sig-fs-close')?.addEventListener('click', closeFs);
       document.getElementById('btn-sig-fs-cancel')?.addEventListener('click', closeFs);
       document.getElementById('btn-sig-fs-clear')?.addEventListener('click', () => {
         vibrate(15);
+        const ctx = fsCanvas.getContext('2d');
         const rect = fsCanvas.getBoundingClientRect();
         ctx.clearRect(0, 0, rect.width, rect.height);
         hasDrawn = false;
+        wasCleared = true;
       });
 
       document.getElementById('btn-sig-fs-apply')?.addEventListener('click', () => {
         if (!activeRole) return;
+        const role = activeRole;
+        const targetCanvas = document.getElementById(`sig-canvas-${role}`);
+        const toggleBtn = document.getElementById(`btn-toggle-sig-${role}`);
+
+        if (wasCleared && !hasDrawn) {
+          document.getElementById(`btn-clear-sig-${role}`)?.click();
+          vibrate(20);
+          closeFs();
+          return;
+        }
+
         if (!hasDrawn) {
           closeFs();
           return;
         }
-        const role = activeRole;
-        const targetCanvas = document.getElementById(`sig-canvas-${role}`);
-        const toggleBtn = document.getElementById(`btn-toggle-sig-${role}`);
 
         const copyToTarget = () => {
           if (targetCanvas) {
