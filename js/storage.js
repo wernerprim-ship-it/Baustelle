@@ -330,6 +330,12 @@ function saveUiPrefs() {
     }
 }
 
+
+// Alias-Funktion für app.js (Bugfix)
+function savePrefs() {
+    return saveUiPrefs();
+}
+
 function isReportDirtyComparedToSaved(report = currentReport) {
     if (!report || !report.id) return false;
     const saved = savedReports.find((r) => r.id === report.id);
