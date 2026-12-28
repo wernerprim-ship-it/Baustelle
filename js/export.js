@@ -134,6 +134,7 @@
         task: pos.taetigkeit || '',
         material: pos.material || '',
         notes: pos.sonstiges || '',
+        lv: (pos.lv === 'N') ? 'N' : 'J',
       };
     });
 
@@ -145,6 +146,7 @@
       adresse: rep.adresse || '',
       round15: Boolean(uiPrefs?.roundTo15),
       showPrices: Boolean(uiPrefs?.showPrices),
+      wordOnlyLv: Boolean(uiPrefs?.wordOnlyLv),
       timeMode: uiPrefs?.wordTimeMode || 'full',
       company,
       positions: enrichedPositions,
@@ -169,6 +171,17 @@
     }
 
     const report = getActiveReportSnapshot();
+    const onlyLv = Boolean(document.getElementById('hub-filter-lv-only')?.checked ?? report.wordOnlyLv);
+
+    if (onlyLv) {
+      const filteredRaw = (currentReport.positionen || []).filter((p) => (p.lv === 'N' ? 'N' : 'J') === 'J');
+      if (filteredRaw.length === 0) {
+        throw new Error('Keine Positionen mit LV = J für die Word-Ausgabe vorhanden.');
+      }
+      report.positions = report.positions.filter((p) => p.lv === 'J');
+      report.totals = getReportBillingTotals({ ...currentReport, positionen: filteredRaw });
+    }
+
     const totals = report.totals;
     const germanDate = formatDateGerman(report.datum);
 
@@ -1453,6 +1466,9 @@
 
     const sumEl = document.getElementById('hub-total-summary');
     if (sumEl) sumEl.textContent = `${formatHHMM(totals.totalNetMinutes)} Std. (${formatDecimalHours(totals.totalNetMinutes)} h)`;
+
+    const hubLvFilter = document.getElementById('hub-filter-lv-only');
+    if (hubLvFilter) hubLvFilter.checked = Boolean(report.wordOnlyLv);
 
     const hubPriceToggle = document.getElementById('hub-toggle-prices');
     const mainPriceToggle = document.getElementById('toggle-show-prices');
