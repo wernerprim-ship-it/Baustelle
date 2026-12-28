@@ -1621,11 +1621,140 @@
     openOutputHubModal(true);
   }
 
+  // ============================================================================
+  // CSV-EXPORT (.CSV) - OHNE FOTOS (UTF-8 mit BOM, Excel-DE-kompatibel)
+  // ============================================================================
+
+  function escapeCsvField(val) {
+    const str = String(val ?? '').replace(/\r?\n/g, ' ');
+    if (/[;"\n\r]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  function createCsvBlobAndFilename() {
+    const report = getActiveReportSnapshot();
+    const onlyLv = Boolean(document.getElementById('hub-filter-lv-only')?.checked ?? report.wordOnlyLv);
+    if (onlyLv) {
+      const filteredRaw = (currentReport.positionen || []).filter((p) => (p.lv === 'N' ? 'N' : 'J') === 'J');
+      if (filteredRaw.length === 0) {
+        throw new Error('Keine Positionen mit LV = J für die CSV-Ausgabe vorhanden.');
+      }
+      report.positions = report.positions.filter((p) => p.lv === 'J');
+      report.totals = getReportBillingTotals({ ...currentReport, positionen: filteredRaw });
+    }
+
+    const germanDate = formatDateGerman(report.datum);
+    const showPrices = report.showPrices;
+    const totals = report.totals;
+
+    const headers = [
+      'Beleg-Nr.',
+      'Datum',
+      'Kunde',
+      'Projekt',
+      'Einsatzort',
+      'Pos.',
+      'Start',
+      'Ende',
+      'Pause (Min.)',
+      'Dauer (HH:MM)',
+      'Dauer (Std. dez.)',
+      'Qualifikation',
+      'LV',
+      'Ausgeführte Tätigkeit',
+      'Material',
+      'Sonstiges / Hinweis',
+    ];
+    if (showPrices) {
+      headers.push('Stundensatz (€ netto)', 'Betrag (€ netto)');
+    }
+
+    const rows = [headers.map(escapeCsvField).join(';')];
+
+    report.positions.forEach((p) => {
+      const cols = [
+        report.docId,
+        germanDate,
+        report.kunde || '',
+        report.projekt || '',
+        report.adresse || '',
+        p.index,
+        p.start || '',
+        p.end || '',
+        p.pause,
+        p.isFlat ? 'Pauschale' : p.hhmm,
+        p.isFlat ? '' : p.decimalHours,
+        p.qualification,
+        p.lv,
+        p.task || '',
+        p.material || '',
+        p.notes || '',
+      ];
+      if (showPrices) {
+        cols.push(
+          p.rate.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          p.lineNet.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        );
+      }
+      rows.push(cols.map(escapeCsvField).join(';'));
+    });
+
+    // Summenzeile
+    const sumCols = [
+      report.docId,
+      germanDate,
+      report.kunde || '',
+      report.projekt || '',
+      report.adresse || '',
+      'SUMME',
+      '',
+      '',
+      '',
+      formatHHMM(totals.totalNetMinutes),
+      formatDecimalHours(totals.totalNetMinutes),
+      '',
+      '',
+      `Gesamt (${report.positions.length} Pos.)`,
+      '',
+      '',
+    ];
+    if (showPrices) {
+      sumCols.push(
+        '',
+        totals.laborNet.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      );
+    }
+    rows.push(sumCols.map(escapeCsvField).join(';'));
+
+    // BOM (\uFEFF) für korrekte Umlaute in Excel
+    const csvContent = '\uFEFF' + rows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const safeCust = sanitizeFilename(report.kunde || 'Kunde');
+    const filename = `Leistungsnachweis_${sanitizeFilename(report.docId)}_${safeCust}_${sanitizeFilename(report.datum)}.csv`;
+    return { blob, filename };
+  }
+
+  function exportToCsv() {
+    try {
+      showToast('CSV-Datei (.csv) wird erstellt...', 'info');
+      const { blob, filename } = createCsvBlobAndFilename();
+      triggerDownload(blob, filename);
+      showToast(`CSV-Datei „${filename}“ heruntergeladen.`, 'success');
+    } catch (err) {
+      console.error('Fehler beim CSV-Export:', err);
+      showToast(`CSV-Export fehlgeschlagen: ${err.message || err}`, 'error');
+    }
+  }
+
   window.calcWrappedLines = calcWrappedLines;
   window.createExcelBufferAndFilename = createExcelBufferAndFilename;
   window.exportToExcel = exportToExcel;
   window.createWordBlobAndFilename = createWordBlobAndFilename;
   window.exportToWord = exportToWord;
+  window.createCsvBlobAndFilename = createCsvBlobAndFilename;
+  window.exportToCsv = exportToCsv;
   window.prepareAndPrint = prepareAndPrint;
   window.openOutputHubModal = openOutputHubModal;
   window.closeOutputHubModal = closeOutputHubModal;
