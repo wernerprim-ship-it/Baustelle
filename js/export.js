@@ -171,6 +171,18 @@
     }
 
     const report = getActiveReportSnapshot();
+	
+	
+	const onlyLv = Boolean(document.getElementById('hub-filter-lv-only')?.checked ?? report.wordOnlyLv);
+if (onlyLv) {
+  const filteredRaw = (currentReport.positionen || []).filter((p) => (p.lv === 'N' ? 'N' : 'J') === 'J');
+  if (filteredRaw.length === 0) {
+    throw new Error('Keine Positionen mit LV = J für die Word-Ausgabe vorhanden.');
+  }
+  report.positions = report.positions.filter((p) => p.lv === 'J');
+  report.totals = getReportBillingTotals({ ...currentReport, positionen: filteredRaw });
+}
+	
     const onlyLv = Boolean(document.getElementById('hub-filter-lv-only')?.checked ?? report.wordOnlyLv);
 
     if (onlyLv) {
