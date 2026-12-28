@@ -141,7 +141,7 @@ materialien:  [...DEFAULT_MATERIALS]
 }; 
 
 let activePositionIndex = 0; 
-
+let activeHistoryFilter = 'all';
 
 let currentReport = null; 
 let savedReports  = []; 
