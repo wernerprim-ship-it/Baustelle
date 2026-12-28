@@ -304,17 +304,6 @@ document.getElementById('md-cust-note').value = cust.note || '';
 document.getElementById('md-cust-form-title').textContent = 'Kunde bearbeiten'; 
 document.getElementById('md-cust-submit-label').textContent = 'Änderungen speichern'; 
 document.getElementById('btn-md-cust-cancel-edit').classList.remove('hidden'); 
-} else if (action === 'backup-single') {
-    if (typeof exportSingleReportBackup === 'function') {
-        let repToExport = JSON.parse(JSON.stringify(found));
-        if ((!Array.isArray(repToExport.fotos) || repToExport.fotos.length === 0) && Number(found.cloudPhotoCount || 0) > 0 && window.StundenzettelCloud?.fetchReportPhotos) {
-            try {
-                showToast('Cloud-Fotos werden für die JSON-Sicherung geladen...', 'info');
-                repToExport.fotos = await window.StundenzettelCloud.fetchReportPhotos(found.id);
-            } catch (err) {}
-        }
-        exportSingleReportBackup(repToExport);
-    }
 } else if (action === 'delete') { 
 const ok = await showConfirmDialog({ 
 title: `Kunde „${cust.name}“ löschen?`, 
@@ -451,6 +440,11 @@ showToast(`Belegnummer „${newId}“ übernommen.`, 'success');
 
 document.getElementById('btn-export-masterdata-only').addEventListener('click', exportMasterDataBackup); 
 document.getElementById('btn-export-full-backup').addEventListener('click', exportFullBackup);
+document.getElementById('btn-export-single-report')?.addEventListener('click', () => {
+    if (typeof exportSingleReportBackup === 'function') {
+        exportSingleReportBackup(currentReport);
+    }
+});
 document.getElementById('btn-export-single-backup')?.addEventListener('click', () => {
     if (typeof exportSingleReportBackup === 'function') {
         exportSingleReportBackup(currentReport);
@@ -911,6 +905,11 @@ renderBillingFields();
 renderPositions(); 
 refreshOutputHubChecklist(); 
 }); 
+document.getElementById('hub-filter-lv-only')?.addEventListener('change', (e) => { 
+uiPrefs.wordOnlyLv = Boolean(e.target.checked); 
+savePrefs(); 
+refreshOutputHubChecklist(); 
+}); 
 document.getElementById('hub-toggle-preview-btn')?.addEventListener('click', () => { 
 document.getElementById('hub-share-preview-box')?.classList.toggle('hidden'); 
 }); 
@@ -1092,6 +1091,17 @@ renderSignatures();
 updateArchiveBadge(); 
 closeHistoryDrawer(); 
 showToast(`Kopie mit neuer Nummer (${dup.id}) erstellt.`, 'success'); 
+} else if (action === 'backup-single') {
+    if (typeof exportSingleReportBackup === 'function') {
+        let repToExport = JSON.parse(JSON.stringify(found));
+        if ((!Array.isArray(repToExport.fotos) || repToExport.fotos.length === 0) && Number(found.cloudPhotoCount || 0) > 0 && window.StundenzettelCloud?.fetchReportPhotos) {
+            try {
+                showToast('Cloud-Fotos werden für die JSON-Sicherung geladen...', 'info');
+                repToExport.fotos = await window.StundenzettelCloud.fetchReportPhotos(found.id);
+            } catch (err) {}
+        }
+        exportSingleReportBackup(repToExport);
+    }
 } else if (action === 'delete') { 
 const ok = await showConfirmDialog({ 
 title: `Nachweis (${found.id}) löschen?`, 
