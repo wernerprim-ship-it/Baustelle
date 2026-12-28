@@ -114,6 +114,164 @@ const idbStore = {
     }
 };
 
+
+// =========================================================================
+// JSON-BACKUP: IMPORT / WIEDERHERSTELLUNG
+// =========================================================================
+async function handleBackupFileImport(file) {
+    if (!file) return;
+    try {
+        const text = await file.text();
+        const data = safeJsonParse(text);
+        if (!data || typeof data !== 'object') {
+            if (typeof showToast === 'function') showToast('Ungültige JSON-Datei.', 'error');
+            return;
+        }
+
+        const type = data.type || '';
+        const norm = (r) => (typeof normalizeReport === 'function' ? normalizeReport(r) : r);
+
+        // Fall 1: Einzel-Sicherung
+        if (type === 'stundenzettel_single_backup' && data.report) {
+            const rep = norm(data.report);
+            const idx = savedReports.findIndex((r) => r.id === rep.id);
+            if (idx >= 0) {
+                const ok = typeof showConfirmDialog === 'function'
+                    ? await showConfirmDialog({
+                        title: `Beleg „${rep.id}“ existiert bereits`,
+                        message: 'Möchten Sie den bestehenden Nachweis im Archiv durch die Backup-Datei überschreiben?',
+                        confirmText: 'Überschreiben',
+                        confirmColor: 'brand'
+                    })
+                    : true;
+                if (!ok) return;
+                savedReports[idx] = rep;
+            } else {
+                savedReports.unshift(rep);
+            }
+            await idbStore.set(STORAGE_KEY_REPORTS, savedReports);
+            currentReport = JSON.parse(JSON.stringify(rep));
+            await saveDraft();
+            if (typeof renderHeaderFields === 'function') renderHeaderFields();
+            if (typeof renderBillingFields === 'function') renderBillingFields();
+            if (typeof renderPositions === 'function') renderPositions();
+            if (typeof renderPhotos === 'function') renderPhotos();
+            if (typeof renderSignatures === 'function') renderSignatures();
+            if (typeof updateArchiveBadge === 'function') updateArchiveBadge();
+            if (typeof renderHistoryList === 'function') renderHistoryList();
+            renderBackupStats();
+            if (typeof showToast === 'function') showToast(`Einzelsicherung (${rep.id}) wiederhergestellt.`, 'success');
+            return;
+        }
+
+        // Fall 2: Stammdaten-Sicherung
+        if (type === 'stundenzettel_masterdata_backup' && data.masterData) {
+            const md = data.masterData;
+            masterData = {
+                ...DEFAULT_MASTER_DATA,
+                ...md,
+                company: { ...DEFAULT_COMPANY_DATA, ...(md.company || {}) },
+                billing: {
+                    ...DEFAULT_BILLING_DATA,
+                    ...(md.billing || {}),
+                    rates: { ...DEFAULT_QUALIFICATION_RATES, ...(md.billing?.rates || {}) }
+                },
+                numbering: { ...DEFAULT_MASTER_DATA.numbering, ...(md.numbering || {}) },
+                customers: Array.isArray(md.customers) ? md.customers : [],
+                projects: Array.isArray(md.projects) ? md.projects : []
+            };
+            saveMasterData();
+
+            if (data.savedTerms && typeof data.savedTerms === 'object') {
+                savedTerms = {
+                    kunden: Array.isArray(data.savedTerms.kunden) ? data.savedTerms.kunden : savedTerms.kunden,
+                    projekte: Array.isArray(data.savedTerms.projekte) ? data.savedTerms.projekte : savedTerms.projekte,
+                    taetigkeiten: Array.isArray(data.savedTerms.taetigkeiten) ? data.savedTerms.taetigkeiten : savedTerms.taetigkeiten,
+                    materialien: Array.isArray(data.savedTerms.materialien) ? data.savedTerms.materialien : savedTerms.materialien
+                };
+                try { localStorage.setItem(STORAGE_KEY_HISTORY_TERMS, JSON.stringify(savedTerms)); } catch (e) {}
+            }
+            if (typeof renderDatalists === 'function') renderDatalists();
+            if (typeof renderMasterDataUI === 'function') renderMasterDataUI();
+            if (typeof renderCompanyBranding === 'function') renderCompanyBranding();
+            renderBackupStats();
+            if (typeof showToast === 'function') showToast('Stammdaten erfolgreich wiederhergestellt.', 'success');
+            return;
+        }
+
+        // Fall 3: Gesamtsicherung (oder Legacy-Array/Objekt)
+        if (type === 'stundenzettel_full_backup' || Array.isArray(data.savedReports)) {
+            const importedCount = Array.isArray(data.savedReports) ? data.savedReports.length : 0;
+            const ok = typeof showConfirmDialog === 'function'
+                ? await showConfirmDialog({
+                    title: 'Gesamtsicherung wiederherstellen?',
+                    message: `Die Backup-Datei enthält ${importedCount} Nachweise sowie Stammdaten. Bestehende Daten werden ersetzt bzw. zusammengeführt.`,
+                    confirmText: 'Wiederherstellen',
+                    confirmColor: 'brand'
+                })
+                : true;
+            if (!ok) return;
+
+            if (data.masterData && typeof data.masterData === 'object') {
+                const md = data.masterData;
+                masterData = {
+                    ...DEFAULT_MASTER_DATA,
+                    ...md,
+                    company: { ...DEFAULT_COMPANY_DATA, ...(md.company || {}) },
+                    billing: {
+                        ...DEFAULT_BILLING_DATA,
+                        ...(md.billing || {}),
+                        rates: { ...DEFAULT_QUALIFICATION_RATES, ...(md.billing?.rates || {}) }
+                    },
+                    numbering: { ...DEFAULT_MASTER_DATA.numbering, ...(md.numbering || {}) },
+                    customers: Array.isArray(md.customers) ? md.customers : [],
+                    projects: Array.isArray(md.projects) ? md.projects : []
+                };
+                saveMasterData();
+            }
+
+            if (data.savedTerms && typeof data.savedTerms === 'object') {
+                savedTerms = {
+                    kunden: Array.isArray(data.savedTerms.kunden) ? data.savedTerms.kunden : savedTerms.kunden,
+                    projekte: Array.isArray(data.savedTerms.projekte) ? data.savedTerms.projekte : savedTerms.projekte,
+                    taetigkeiten: Array.isArray(data.savedTerms.taetigkeiten) ? data.savedTerms.taetigkeiten : savedTerms.taetigkeiten,
+                    materialien: Array.isArray(data.savedTerms.materialien) ? data.savedTerms.materialien : savedTerms.materialien
+                };
+                try { localStorage.setItem(STORAGE_KEY_HISTORY_TERMS, JSON.stringify(savedTerms)); } catch (e) {}
+            }
+
+            if (Array.isArray(data.savedReports)) {
+                savedReports = data.savedReports.map(norm);
+                await idbStore.set(STORAGE_KEY_REPORTS, savedReports);
+            }
+
+            if (data.currentReport && typeof data.currentReport === 'object') {
+                currentReport = norm(data.currentReport);
+                await saveDraft();
+            }
+
+            if (typeof renderDatalists === 'function') renderDatalists();
+            if (typeof renderMasterDataUI === 'function') renderMasterDataUI();
+            if (typeof renderHeaderFields === 'function') renderHeaderFields();
+            if (typeof renderBillingFields === 'function') renderBillingFields();
+            if (typeof renderPositions === 'function') renderPositions();
+            if (typeof renderPhotos === 'function') renderPhotos();
+            if (typeof renderSignatures === 'function') renderSignatures();
+            if (typeof updateArchiveBadge === 'function') updateArchiveBadge();
+            if (typeof renderHistoryList === 'function') renderHistoryList();
+            if (typeof updateStorageQuotaUI === 'function') updateStorageQuotaUI();
+            renderBackupStats();
+            if (typeof showToast === 'function') showToast(`Gesamtsicherung (${savedReports.length} Nachweise) wiederhergestellt.`, 'success');
+            return;
+        }
+
+        if (typeof showToast === 'function') showToast('Unbekanntes Backup-Format.', 'warning');
+    } catch (err) {
+        console.error('Fehler beim Importieren des Backups:', err);
+        if (typeof showToast === 'function') showToast('Fehler beim Lesen der Backup-Datei.', 'error');
+    }
+}
+
 if (typeof window !== 'undefined') {
     window.idbStore = idbStore;
 }
@@ -455,4 +613,6 @@ if (typeof window !== 'undefined') {
     window.exportBackupSingle = exportBackupSingle;
     window.exportMasterDataBackup = exportMasterDataBackup;
     window.exportFullBackup = exportFullBackup;
+    window.handleBackupFileImport = handleBackupFileImport;
+    window.savePrefs = savePrefs;
 }
