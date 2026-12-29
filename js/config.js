@@ -189,3 +189,15 @@ const DEFAULT_MASTER_DATA = {
     padLength: 3
   }
 };
+
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAbHvHz17xkJJanhvsom-zyw4H2lg918ys",
+  authDomain: "nachweis-5e6ac.firebaseapp.com",
+  projectId: "nachweis-5e6ac",
+  storageBucket: "nachweis-5e6ac.firebasestorage.app",
+  messagingSenderId: "703975851475",
+  appId: "1:703975851475:web:165bc09a96a2c29a7d9b26",
+  measurementId: "G-LW6J3LLCZB"
+};
+
