@@ -137,6 +137,67 @@ try {
   const getPhotosColRef = (reportId) =>
     collection(db, "tenants", TENANT_ID, "reports", getSafeDocId(reportId), "fotos");
 
+
+/**
+ * Komprimiert ein Base64-DataURL-Foto schrittweise (Qualität & Auflösung),
+ * bis es sicher unter dem Firestore-Limit (~900.000 Zeichen Base64) liegt.
+ */
+async function compressDataUrlForCloud(dataUrl, maxLen = 900000) {
+  if (!dataUrl || typeof dataUrl !== "string" || dataUrl.length <= maxLen) {
+    return { dataUrl, width: null, height: null, compressed: false };
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let width = img.naturalWidth || img.width || 1280;
+        let height = img.naturalHeight || img.height || 960;
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+
+        let quality = 0.82;
+        let scale = 1;
+        let result = dataUrl;
+        let attempts = 0;
+
+        while (result.length > maxLen && attempts < 12) {
+          const w = Math.max(320, Math.round(width * scale));
+          const h = Math.max(240, Math.round(height * scale));
+          canvas.width = w;
+          canvas.height = h;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          result = canvas.toDataURL("image/jpeg", quality);
+
+          if (result.length > maxLen) {
+            if (quality > 0.45) {
+              quality -= 0.12;
+            } else {
+              scale *= 0.8;
+              quality = 0.72;
+            }
+          }
+          attempts++;
+        }
+
+        resolve({
+          dataUrl: result,
+          width: canvas.width || width,
+          height: canvas.height || height,
+          compressed: result.length < dataUrl.length
+        });
+      } catch (e) {
+        console.warn("Foto-Komprimierung fehlgeschlagen:", e);
+        resolve({ dataUrl, width: null, height: null, compressed: false });
+      }
+    };
+    img.onerror = () => resolve({ dataUrl, width: null, height: null, compressed: false });
+    img.src = dataUrl;
+  });
+}
+
   window.StundenzettelCloud = {
     pushMasterData: async (masterDataObj, savedTermsObj) => {
       if (!db || !isReady || isApplyingRemote) return;
@@ -190,18 +251,32 @@ try {
           const safePhotoId = getSafeDocId(photo.id);
           validIds.add(safePhotoId);
 
-          if (photo.dataUrl.length > 940000) {
-            console.warn(`Foto ${safePhotoId} > 940 KB, Cloud-Upload übersprungen.`);
+          let uploadDataUrl = photo.dataUrl;
+          let uploadWidth = photo.width || 640;
+          let uploadHeight = photo.height || 480;
+
+          if (uploadDataUrl.length > 900000) {
+            setCloudBanner(`Foto ${safePhotoId} wird für den Cloud-Upload komprimiert...`, "info");
+            const comp = await compressDataUrlForCloud(uploadDataUrl, 900000);
+            if (comp && comp.dataUrl) {
+              uploadDataUrl = comp.dataUrl;
+              if (comp.width) uploadWidth = comp.width;
+              if (comp.height) uploadHeight = comp.height;
+            }
+          }
+
+          if (uploadDataUrl.length > 940000) {
+            console.warn(`Foto ${safePhotoId} > 940 KB trotz Komprimierung, Cloud-Upload übersprungen.`);
             updatedPhotos.push({ ...photo, cloudSynced: false });
-            setCloudBanner(`Foto ${safePhotoId} ist größer als 940 KB und wurde nur lokal gespeichert.`, "error");
+            setCloudBanner(`Foto ${safePhotoId} ist selbst nach Komprimierung größer als 940 KB und wurde nur lokal gespeichert.`, "error");
             continue;
           }
 
           await setDoc(doc(photosCol, safePhotoId), {
             id: photo.id,
-            dataUrl: photo.dataUrl,
-            width: photo.width || 640,
-            height: photo.height || 480,
+            dataUrl: uploadDataUrl,
+            width: uploadWidth,
+            height: uploadHeight,
             caption: photo.caption || "",
             tag: photo.tag || "",
             timestamp: photo.timestamp || "",
@@ -209,7 +284,13 @@ try {
             serverUpdatedAt: serverTimestamp()
           }, { merge: true });
 
-          updatedPhotos.push({ ...photo, cloudSynced: true });
+          updatedPhotos.push({
+            ...photo,
+            dataUrl: uploadDataUrl,
+            width: uploadWidth,
+            height: uploadHeight,
+            cloudSynced: true
+          });
         }
 
         // Gelöschte Fotos aus der Sub-Collection bereinigen
