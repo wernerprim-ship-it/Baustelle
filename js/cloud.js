@@ -1,210 +1,192 @@
 /**
- * cloud.js – Firebase Cloud Firestore Synchronisation & Kompatibilitäts-Bridge
- * Projekt: Digitaler Leistungsnachweis (Schreinerei Edwin Felten)
- *
- * Unterstützt sowohl die bisherige Schnittstelle `window.Cloud`
- * als auch die von app.js, ui.js, media.js und storage.js erwartete
- * Schnittstelle `window.StundenzettelCloud` inkl. automatischem Mapping
- * zwischen `dataUrl` und `data` bei Foto-Objekten.
+ * cloud.js – Firebase Firestore Cloud-Anbindung (inkl. Base64-Foto-Upload)
+ * Projekt: Digitaler Leistungsnachweis
  */
 
-(function () {
-  "use strict";
+let db = null;
+let auth = null;
+let isCloudReady = false;
 
-  const COLLECTIONS = {
-    REPORTS: "reports",
-    PHOTOS: "photos",
-    MASTER_DATA: "masterData"
-  };
+/**
+ * Initialisiert Firebase & Firestore sicher (mehrfacher Aufruf ist unproblematisch).
+ * Erwartet window.firebaseConfig oder eine globale Variable firebaseConfig aus config.js.
+ */
+function initCloud() {
+  if (isCloudReady && db) {
+    return db;
+  }
 
-  /**
-   * Liefert die aktive Firestore-Instanz (Compat- oder Modular-Fallback).
-   */
-  function getDb() {
-    if (window.db) return window.db;
-    if (window.firestoreDb) return window.firestoreDb;
-    if (typeof firebase !== "undefined" && typeof firebase.firestore === "function") {
-      return firebase.firestore();
-    }
+  if (typeof firebase === "undefined") {
+    console.warn("[cloud.js] Firebase-SDK ist noch nicht geladen. Prüfe die <script>-Reihenfolge in index.html.");
     return null;
   }
 
-  /**
-   * Normalisiert ein Foto-Objekt für die Cloud-Speicherung (erwartet `data`).
-   */
-  function mapPhotoToCloud(photo) {
-    if (!photo) return null;
-    const rawData = photo.data || photo.dataUrl || "";
-    return {
-      ...photo,
-      data: rawData,
-      dataUrl: rawData
-    };
+  const cfg =
+    (typeof window !== "undefined" && window.firebaseConfig) ||
+    (typeof firebaseConfig !== "undefined" ? firebaseConfig : null);
+
+  if (!cfg || !cfg.apiKey || !cfg.projectId) {
+    console.warn("[cloud.js] Keine gültige firebaseConfig gefunden. Bitte config.js prüfen.");
+    return null;
   }
 
-  /**
-   * Normalisiert ein Foto-Objekt nach dem Laden aus der Cloud (für App: `dataUrl`).
-   */
-  function mapPhotoFromCloud(photo) {
-    if (!photo) return null;
-    const rawData = photo.dataUrl || photo.data || "";
-    return {
-      ...photo,
-      dataUrl: rawData,
-      data: rawData
-    };
+  try {
+    if (!firebase.apps || firebase.apps.length === 0) {
+      firebase.initializeApp(cfg);
+    }
+
+    db = firebase.firestore();
+    auth = typeof firebase.auth === "function" ? firebase.auth() : null;
+    isCloudReady = true;
+
+    console.log("[cloud.js] Firestore erfolgreich initialisiert (Projekt:", cfg.projectId + ").");
+    return db;
+  } catch (err) {
+    console.error("[cloud.js] Fehler bei der Firebase-Initialisierung:", err);
+    return null;
+  }
+}
+
+/**
+ * Stellt sicher, dass eine gültige Firestore-Instanz bereitsteht.
+ */
+function getDb() {
+  if (db) return db;
+  return initCloud();
+}
+
+/**
+ * Prüft grob die Byte-Größe eines Base64-Data-URL-Strings.
+ */
+function estimateBase64Bytes(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== "string") return 0;
+  const base64Part = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+  return Math.ceil((base64Part.length * 3) / 4);
+}
+
+/**
+ * Lädt ein einzelnes Foto als Base64-String in die Firestore-Collection 'photos'.
+ * @param {string} recordId - ID des zugehörigen Leistungsnachweises
+ * @param {string} photoId - Eindeutige ID des Fotos
+ * @param {string} base64DataUrl - Bild als data:image/jpeg;base64,...
+ * @param {object} meta - Optionale Zusatzdaten (z. B. Dateiname, Beschreibung)
+ */
+async function uploadSinglePhotoToCloud(recordId, photoId, base64DataUrl, meta = {}) {
+  const firestore = getDb();
+  if (!firestore) {
+    console.warn("[cloud.js] Keine Firestore-Instanz verfügbar (Offline-Modus).");
+    return { ok: false, offline: true, error: "Keine Firestore-Instanz verfügbar." };
   }
 
-  /**
-   * Basis-Implementierung: window.Cloud
-   * Bewahrt bestehende Methoden wie saveDocument, deleteDocument, savePhoto, loadPhotos.
-   */
-  const existingCloud = window.Cloud || {};
+  const sizeBytes = estimateBase64Bytes(base64DataUrl);
+  const maxSafeBytes = 900 * 1024; // ~900 KB Sicherheitsgrenze unter dem 1-MB-Firestore-Limit
+  if (sizeBytes > maxSafeBytes) {
+    const kb = Math.round(sizeBytes / 1024);
+    const msg = `Bild ist zu groß (${kb} KB). Firestore erlaubt maximal ca. 900 KB als Base64 pro Dokument.`;
+    console.error("[cloud.js]", msg);
+    return { ok: false, offline: false, error: msg };
+  }
 
-  window.Cloud = {
-    ...existingCloud,
+  try {
+    const docId = `${recordId}_${photoId}`;
+    await firestore.collection("photos").doc(docId).set({
+      recordId: String(recordId),
+      photoId: String(photoId),
+      dataUrl: base64DataUrl,
+      name: meta.name || `${photoId}.jpg`,
+      note: meta.note || "",
+      sizeBytes,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
 
-    isAvailable() {
-      return Boolean(getDb());
-    },
+    console.log(`[cloud.js] Foto '${docId}' erfolgreich hochgeladen (${Math.round(sizeBytes / 1024)} KB).`);
+    return { ok: true, id: docId };
+  } catch (err) {
+    console.error("[cloud.js] Foto-Upload fehlgeschlagen:", err.code || err.message, err);
+    return { ok: false, offline: false, error: err.message || String(err) };
+  }
+}
 
-    async saveDocument(docData, collectionName = COLLECTIONS.REPORTS) {
-      if (typeof existingCloud.saveDocument === "function") {
-        return await existingCloud.saveDocument(docData, collectionName);
-      }
-      const db = getDb();
-      if (!db) {
-        console.warn("cloud.js: Keine Firestore-Instanz verfügbar (Offline-Modus).");
-        return null;
-      }
-      if (!docData || !docData.id) {
-        throw new Error("saveDocument: Dokument benötigt eine gültige ID.");
-      }
-      const payload = {
-        ...docData,
-        updatedAt: new Date().toISOString()
-      };
-      await db.collection(collectionName).doc(String(docData.id)).set(payload, { merge: true });
-      return payload;
-    },
+/**
+ * Lädt alle Fotos zu einem Leistungsnachweis aus Firestore.
+ * @param {string} recordId
+ */
+async function fetchPhotosFromCloud(recordId) {
+  const firestore = getDb();
+  if (!firestore) {
+    console.warn("[cloud.js] Keine Firestore-Instanz verfügbar (Offline-Modus).");
+    return [];
+  }
 
-    async deleteDocument(docId, collectionName = COLLECTIONS.REPORTS) {
-      if (typeof existingCloud.deleteDocument === "function") {
-        return await existingCloud.deleteDocument(docId, collectionName);
-      }
-      const db = getDb();
-      if (!db) {
-        console.warn("cloud.js: Keine Firestore-Instanz verfügbar (Offline-Modus).");
-        return null;
-      }
-      if (!docId) return null;
-      await db.collection(collectionName).doc(String(docId)).delete();
-      return true;
-    },
+  try {
+    const snapshot = await firestore
+      .collection("photos")
+      .where("recordId", "==", String(recordId))
+      .get();
 
-    async savePhoto(reportId, photoObj) {
-      if (typeof existingCloud.savePhoto === "function") {
-        return await existingCloud.savePhoto(reportId, mapPhotoToCloud(photoObj));
-      }
-      const db = getDb();
-      if (!db) {
-        console.warn("cloud.js: Keine Firestore-Instanz verfügbar (Offline-Modus).");
-        return null;
-      }
-      if (!reportId || !photoObj) return null;
-      const mapped = mapPhotoToCloud(photoObj);
-      if (!mapped || !mapped.data) return null;
+    const photos = [];
+    snapshot.forEach((doc) => {
+      photos.push({ id: doc.id, ...doc.data() });
+    });
+    return photos;
+  } catch (err) {
+    console.error("[cloud.js] Fehler beim Laden der Fotos:", err.code || err.message, err);
+    return [];
+  }
+}
 
-      const photoId = String(mapped.id || `${reportId}_${Date.now()}`);
-      const payload = {
-        ...mapped,
-        id: photoId,
-        reportId: String(reportId),
-        updatedAt: new Date().toISOString()
-      };
-      await db
-        .collection(COLLECTIONS.REPORTS)
-        .doc(String(reportId))
-        .collection(COLLECTIONS.PHOTOS)
-        .doc(photoId)
-        .set(payload, { merge: true });
-      return payload;
-    },
+/**
+ * Löscht ein Foto aus der Firestore-Collection 'photos'.
+ */
+async function deletePhotoFromCloud(recordId, photoId) {
+  const firestore = getDb();
+  if (!firestore) {
+    return { ok: false, offline: true };
+  }
 
-    async loadPhotos(reportId) {
-      if (typeof existingCloud.loadPhotos === "function") {
-        const res = await existingCloud.loadPhotos(reportId);
-        return Array.isArray(res) ? res.map(mapPhotoFromCloud).filter(Boolean) : [];
-      }
-      const db = getDb();
-      if (!db || !reportId) return [];
+  try {
+    const docId = `${recordId}_${photoId}`;
+    await firestore.collection("photos").doc(docId).delete();
+    return { ok: true };
+  } catch (err) {
+    console.error("[cloud.js] Fehler beim Löschen des Fotos:", err.code || err.message, err);
+    return { ok: false, error: err.message || String(err) };
+  }
+}
 
-      const snapshot = await db
-        .collection(COLLECTIONS.REPORTS)
-        .doc(String(reportId))
-        .collection(COLLECTIONS.PHOTOS)
-        .get();
+/**
+ * Speichert einen Leistungsnachweis in der Collection 'reports'.
+ */
+async function saveReportToCloud(recordId, reportData) {
+  const firestore = getDb();
+  if (!firestore) {
+    console.warn("[cloud.js] Keine Firestore-Instanz verfügbar (Offline-Modus).");
+    return { ok: false, offline: true };
+  }
 
-      const photos = [];
-      snapshot.forEach((doc) => {
-        const data = doc.data();
-        if (data) {
-          photos.push(mapPhotoFromCloud({ id: doc.id, ...data }));
-        }
-      });
-      return photos;
-    },
+  try {
+    await firestore.collection("reports").doc(String(recordId)).set({
+      ...reportData,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    return { ok: true };
+  } catch (err) {
+    console.error("[cloud.js] Fehler beim Speichern des Berichts:", err.code || err.message, err);
+    return { ok: false, error: err.message || String(err) };
+  }
+}
 
-    async saveMasterData(data) {
-      if (typeof existingCloud.saveMasterData === "function") {
-        return await existingCloud.saveMasterData(data);
-      }
-      return await this.saveDocument({ id: "masterData", ...data }, COLLECTIONS.MASTER_DATA);
-    }
-  };
+// Sofort beim Laden einmalig versuchen zu initialisieren
+document.addEventListener("DOMContentLoaded", () => {
+  initCloud();
+});
 
-  /**
-   * Erwartete Schnittstelle für app.js, ui.js, media.js und storage.js:
-   * window.StundenzettelCloud
-   */
-  window.StundenzettelCloud = {
-    isAvailable() {
-      return window.Cloud.isAvailable();
-    },
-
-    async pushReport(report) {
-      if (!report) return null;
-      return await window.Cloud.saveDocument(report, COLLECTIONS.REPORTS);
-    },
-
-    async deleteReport(reportId) {
-      if (!reportId) return null;
-      return await window.Cloud.deleteDocument(reportId, COLLECTIONS.REPORTS);
-    },
-
-    async pushReportPhotos(reportId, photos) {
-      if (!reportId || !Array.isArray(photos)) return [];
-      const results = [];
-      for (const foto of photos) {
-        const mapped = mapPhotoToCloud(foto);
-        if (mapped && mapped.data) {
-          const saved = await window.Cloud.savePhoto(reportId, mapped);
-          if (saved) results.push(mapPhotoFromCloud(saved));
-        }
-      }
-      return results;
-    },
-
-    async fetchReportPhotos(reportId) {
-      if (!reportId) return [];
-      const photos = await window.Cloud.loadPhotos(reportId);
-      if (!Array.isArray(photos)) return [];
-      return photos.map(mapPhotoFromCloud).filter(Boolean);
-    },
-
-    async pushMasterData(data) {
-      if (!data) return null;
-      return await window.Cloud.saveMasterData(data);
-    }
-  };
-})();
+// Funktionen global verfügbar machen
+window.Cloud = {
+  initCloud,
+  getDb,
+  uploadSinglePhotoToCloud,
+  fetchPhotosFromCloud,
+  deletePhotoFromCloud,
+  saveReportToCloud
+};
