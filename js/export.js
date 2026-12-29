@@ -1071,12 +1071,17 @@
 
     // Aufschlüsselung der Arbeitszeiten (und ggf. Pauschalen) nach Qualifikation
     const byQual = totals.byQualification || {};
-    const qualOrder = [
+	const qualOrder = [
       { key: 'meister', label: 'Meister' },
       { key: 'geselle', label: 'Geselle' },
       { key: 'azubi', label: 'Auszubildender' },
+      { key: 'azubi1', label: 'Azubi 1.LJ' },
+      { key: 'azubi2', label: 'Azubi 2.LJ' },
+      { key: 'azubi3', label: 'Azubi 3.LJ' },
       { key: 'pauschale', label: 'Pauschale' },
     ];
+	
+    
     qualOrder.forEach(({ key, label }) => {
       const entry = byQual[key];
       if (!entry) return;
