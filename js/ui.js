@@ -145,7 +145,7 @@ const normalizedPositions = Array.isArray(r.positionen) && r.positionen.length >
  startzeit: typeof p?.startzeit === 'string' ? p.startzeit : '',
  endezeit: typeof p?.endezeit === 'string' ? p.endezeit : '',
  pause: Math.max(0, parseInt(p?.pause, 10) || 0),
- qualifikation: (p?.qualifikation === 'meister' || p?.qualifikation === 'geselle' || p?.qualifikation === 'azubi' || p?.qualifikation === 'pauschale')
+ qualifikation: ['meister', 'geselle', 'azubi1', 'azubi2', 'azubi3', 'azubi', 'pauschale'].includes(p?.qualifikation)
  ? p.qualifikation
  : 'geselle',
  taetigkeit: typeof p?.taetigkeit === 'string' ? p.taetigkeit : '',
@@ -194,13 +194,16 @@ let totalNetMinutes = 0;
 const byQualification = { 
 meister: { key: 'meister', label: 'Meister', minutes: 0, decHours: 0, rate: getQualificationRate('meister', report), laborNet: 0, count: 0, isFlat: false }, 
 geselle: { key: 'geselle', label: 'Geselle', minutes: 0, decHours: 0, rate: getQualificationRate('geselle', report), laborNet: 0, count: 0, isFlat: false }, 
+azubi1: { key: 'azubi1', label: 'Azubi 1L', minutes: 0, decHours: 0, rate: getQualificationRate('azubi1', report), laborNet: 0, count: 0, isFlat: false }, 
+azubi2: { key: 'azubi2', label: 'Azubi 2L', minutes: 0, decHours: 0, rate: getQualificationRate('azubi2', report), laborNet: 0, count: 0, isFlat: false }, 
+azubi3: { key: 'azubi3', label: 'Azubi 3L', minutes: 0, decHours: 0, rate: getQualificationRate('azubi3', report), laborNet: 0, count: 0, isFlat: false }, 
 azubi: { key: 'azubi', label: 'Auszubildender', minutes: 0, decHours: 0, rate: getQualificationRate('azubi', report), laborNet: 0, count: 0, isFlat: false }, 
 pauschale: { key: 'pauschale', label: 'Pauschale', minutes: 0, decHours: 0, rate: getQualificationRate('pauschale', report), laborNet: 0, count: 0, isFlat: true } 
 }; 
 
 (report.positionen || []).forEach((pos) => { 
 const net = calculateNetMinutes(pos); 
-const qKey = (pos.qualifikation === 'meister' || pos.qualifikation === 'geselle' || pos.qualifikation === 'azubi' || pos.qualifikation === 'pauschale') 
+const qKey = ['meister', 'geselle', 'azubi1', 'azubi2', 'azubi3', 'azubi', 'pauschale'].includes(pos.qualifikation) 
 ? pos.qualifikation 
 : 'geselle'; 
 const rate = getQualificationRate(qKey, report); 
@@ -919,7 +922,7 @@ const overnight = isOvernightShift(pos.startzeit, pos.endezeit);
 const isFirst = index === 0; 
 const isLast = index === currentReport.positionen.length - 1; 
 const lvVal = (pos.lv === 'N') ? 'N' : 'J'; 
-const qualKey = (pos.qualifikation === 'meister' || pos.qualifikation === 'geselle' || pos.qualifikation === 'azubi' || pos.qualifikation === 'pauschale') ? pos.qualifikation : 'geselle'; 
+const qualKey = ['meister', 'geselle', 'azubi1', 'azubi2', 'azubi3', 'azubi', 'pauschale'].includes(pos.qualifikation) ? pos.qualifikation : 'geselle'; 
 const isPauschale = qualKey === 'pauschale'; 
 const qualMeta = getQualificationMeta(qualKey); 
 const qualRate = getQualificationRate(qualKey, currentReport); 
