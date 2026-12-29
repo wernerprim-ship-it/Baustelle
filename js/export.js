@@ -1278,6 +1278,42 @@
             ],
           }),
         ],
+      }),
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: 'Sollten noch Fragen aufkommen, bin ich jederzeit gerne persönlich für Sie da.',
+            size: 18,
+            color: SLATE_TEXT,
+            font: 'Calibri',
+          }),
+        ],
+        spacing: { before: 200, after: 0 },
+      }),
+      new Paragraph({ text: '' }),
+      new Paragraph({ text: '' }),
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: 'Mit freundlichen Grüssen',
+            size: 18,
+            color: SLATE_TEXT,
+            font: 'Calibri',
+          }),
+        ],
+        spacing: { after: 0 },
+      }),
+      new Paragraph({ text: '' }),
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: 'Edwin Felten',
+            size: 18,
+            color: SLATE_DARK,
+            font: 'Calibri',
+          }),
+        ],
+        spacing: { after: 120 },
       })
     );
 
