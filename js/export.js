@@ -840,25 +840,23 @@
     );
 
     // --------------------------------------------------------------------------
-    // 4. POSITIONSTABELLE (OHNE SPALTE "SONSTIGES", mit optionaler Notizzeile)
+    // 4. POSITIONSTABELLE (OHNE "POS.", "QUALIFIKATION", "MATERIAL", "SONSTIGES")
     // --------------------------------------------------------------------------
-    const columns = [{ key: 'pos', label: 'Pos.', align: AlignmentType.CENTER, w: 6 }];
+    const columns = [];
 
     if (timeMode === 'full') {
       columns.push(
-        { key: 'start', label: 'Start', align: AlignmentType.CENTER, w: 8 },
-        { key: 'end', label: 'Ende', align: AlignmentType.CENTER, w: 8 },
-        { key: 'pause', label: 'Pause', align: AlignmentType.CENTER, w: 7 },
-        { key: 'dur', label: 'Dauer', align: AlignmentType.CENTER, w: 12 }
+        { key: 'start', label: 'Start', align: AlignmentType.CENTER, w: 9 },
+        { key: 'end', label: 'Ende', align: AlignmentType.CENTER, w: 9 },
+        { key: 'pause', label: 'Pause', align: AlignmentType.CENTER, w: 8 },
+        { key: 'dur', label: 'Dauer', align: AlignmentType.CENTER, w: 14 }
       );
     } else if (timeMode === 'duration_only') {
-      columns.push({ key: 'dur', label: 'Dauer', align: AlignmentType.CENTER, w: 14 });
+      columns.push({ key: 'dur', label: 'Dauer', align: AlignmentType.CENTER, w: 16 });
     }
 
     columns.push(
-      { key: 'qual', label: 'Qualifikation', align: AlignmentType.LEFT, w: 14 },
-      { key: 'task', label: 'Ausgeführte Tätigkeit', align: AlignmentType.LEFT, w: 0 },
-      { key: 'mat', label: 'Material', align: AlignmentType.LEFT, w: 20 }
+      { key: 'task', label: 'Ausgeführte Tätigkeit', align: AlignmentType.LEFT, w: 0 }
     );
 
     if (showPrices) {
