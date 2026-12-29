@@ -74,7 +74,10 @@ const DEFAULT_CARPENTRY_SVG = `
 const QUALIFICATION_LEVELS = [ 
 { key: 'meister', label: 'Meister', shortLabel: 'Meister', badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200' }, 
 { key: 'geselle', label: 'Geselle', shortLabel: 'Geselle', badgeClass: 'bg-blue-50 text-blue-800 border-blue-200' }, 
-{ key: 'azubi', label: 'Azubi', shortLabel: 'Azubi', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' }, 
+{ key: 'azubi1', label: 'Azubi 1L', shortLabel: 'Azubi 1L', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' }, 
+{ key: 'azubi2', label: 'Azubi 2L', shortLabel: 'Azubi 2L', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' }, 
+{ key: 'azubi3', label: 'Azubi 3L', shortLabel: 'Azubi 3L', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' }, 
+{ key: 'azubi', label: 'Auszubildender', shortLabel: 'Azubi', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200' }, 
 { key: 'pauschale', label: 'Pauschale', shortLabel: 'Pauschale', badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200' } 
 ]; 
 
@@ -83,6 +86,9 @@ hourlyRate: 60.00,
 rates: { 
 meister: 60.00, 
 geselle: 50.00, 
+azubi1: 30.00, 
+azubi2: 35.00, 
+azubi3: 40.00, 
 azubi: 42.00, 
 pauschale: 25.00 
 }, 
@@ -98,7 +104,7 @@ return QUALIFICATION_LEVELS.find((q) => q.key === qualKey) || QUALIFICATION_LEVE
 function getQualificationRate(qualKey, report = currentReport) { 
 const defBill = masterData.billing || DEFAULT_BILLING_DATA; 
 const rates = defBill.rates || DEFAULT_BILLING_DATA.rates; 
-const key = (qualKey === 'meister' || qualKey === 'geselle' || qualKey === 'azubi' || qualKey === 'pauschale') ? qualKey : 'geselle'; 
+const key = (['meister', 'geselle', 'azubi1', 'azubi2', 'azubi3', 'azubi', 'pauschale'].includes(qualKey)) ? qualKey : 'geselle'; 
 const fallbackGeselle = Number(rates.geselle ?? defBill.hourlyRate ?? 50); 
 
 if (key === 'pauschale') { 
