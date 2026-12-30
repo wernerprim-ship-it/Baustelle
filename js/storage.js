@@ -468,8 +468,8 @@ async function saveDraft() {
 function saveMasterData() {
     try {
         localStorage.setItem(STORAGE_KEY_MASTERDATA, JSON.stringify(masterData));
-        if (typeof window !== 'undefined' && window.StundenzettelCloud?.pushMasterData) {
-            window.StundenzettelCloud.pushMasterData(masterData);
+        if (typeof window !== 'undefined' && window.Cloud?.pushMasterData) {
+            window.Cloud.pushMasterData(masterData);
         }
         return true;
     } catch (err) {
