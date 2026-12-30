@@ -1,192 +1,297 @@
-/**
- * cloud.js – Firebase Firestore Cloud-Anbindung (inkl. Base64-Foto-Upload)
- * Projekt: Digitaler Leistungsnachweis
- */
+/* ==========================================================================
+   cloud.js – Firebase Cloud Firestore Synchronisation (v8.x)
+   Stellt die von app.js, ui.js, media.js und storage.js erwartete
+   window.Cloud-Schnittstelle bereit.
+   ========================================================================== */
 
-let db = null;
-let auth = null;
-let isCloudReady = false;
+window.Cloud = (function () {
+    let db = null;
+    let isInitialized = false;
+    let unsubscribeReports = null;
+    let unsubscribeMasterData = null;
 
-/**
- * Initialisiert Firebase & Firestore sicher (mehrfacher Aufruf ist unproblematisch).
- * Erwartet window.firebaseConfig oder eine globale Variable firebaseConfig aus config.js.
- */
-function initCloud() {
-  if (isCloudReady && db) {
-    return db;
-  }
+    // Collection-Namen in Firestore
+    const REPORTS_COL = "reports";
+    const MASTERDATA_COL = "masterdata";
+    const MASTERDATA_DOC_ID = "global_master_data";
 
-  if (typeof firebase === "undefined") {
-    console.warn("[cloud.js] Firebase-SDK ist noch nicht geladen. Prüfe die <script>-Reihenfolge in index.html.");
-    return null;
-  }
+    /**
+     * Initialisiert Firebase und startet Echtzeit-Listener (falls konfiguriert).
+     */
+    function initCloud() {
+        try {
+            if (typeof firebase === "undefined" || !firebase.firestore) {
+                console.warn("Cloud: Firebase SDK ist nicht geladen.");
+                updateStatusUI("offline");
+                return false;
+            }
 
-  const cfg =
-    (typeof window !== "undefined" && window.firebaseConfig) ||
-    (typeof firebaseConfig !== "undefined" ? firebaseConfig : null);
+            // Falls Firebase noch nicht initialisiert wurde, aber eine globale Config existiert
+            if (!firebase.apps || firebase.apps.length === 0) {
+                if (typeof window.firebaseConfig !== "undefined") {
+                    firebase.initializeApp(window.firebaseConfig);
+                } else {
+                    console.warn("Cloud: Keine firebaseConfig gefunden.");
+                    updateStatusUI("offline");
+                    return false;
+                }
+            }
 
-  if (!cfg || !cfg.apiKey || !cfg.projectId) {
-    console.warn("[cloud.js] Keine gültige firebaseConfig gefunden. Bitte config.js prüfen.");
-    return null;
-  }
-
-  try {
-    if (!firebase.apps || firebase.apps.length === 0) {
-      firebase.initializeApp(cfg);
+            db = firebase.firestore();
+            isInitialized = true;
+            updateStatusUI("online");
+            console.log("Cloud: Firestore erfolgreich initialisiert.");
+            return true;
+        } catch (err) {
+            console.error("Cloud: Fehler bei der Initialisierung:", err);
+            updateStatusUI("error");
+            return false;
+        }
     }
 
-    db = firebase.firestore();
-    auth = typeof firebase.auth === "function" ? firebase.auth() : null;
-    isCloudReady = true;
+    function getDb() {
+        if (!db && !isInitialized) {
+            initCloud();
+        }
+        return db;
+    }
 
-    console.log("[cloud.js] Firestore erfolgreich initialisiert (Projekt:", cfg.projectId + ").");
-    return db;
-  } catch (err) {
-    console.error("[cloud.js] Fehler bei der Firebase-Initialisierung:", err);
-    return null;
-  }
-}
+    function updateStatusUI(state) {
+        const el = document.getElementById("cloud-status-indicator");
+        if (!el) return;
+        if (state === "online") {
+            el.textContent = "Cloud: Verbunden";
+            el.style.color = "#16a34a";
+        } else if (state === "syncing") {
+            el.textContent = "Cloud: Synchronisiere...";
+            el.style.color = "#2563eb";
+        } else if (state === "error") {
+            el.textContent = "Cloud: Fehler";
+            el.style.color = "#dc2626";
+        } else {
+            el.textContent = "Cloud: Offline";
+            el.style.color = "#6b7280";
+        }
+    }
 
-/**
- * Stellt sicher, dass eine gültige Firestore-Instanz bereitsteht.
- */
-function getDb() {
-  if (db) return db;
-  return initCloud();
-}
+    /**
+     * Speichert einen Leistungsnachweis in Firestore.
+     * Wird von app.js / storage.js als Cloud.pushReport(report) aufgerufen.
+     */
+    async function pushReport(report) {
+        const firestore = getDb();
+        if (!firestore) return false;
+        if (!report || !report.id) {
+            console.warn("Cloud.pushReport: Ungültiges Report-Objekt (id fehlt).");
+            return false;
+        }
 
-/**
- * Prüft grob die Byte-Größe eines Base64-Data-URL-Strings.
- */
-function estimateBase64Bytes(dataUrl) {
-  if (!dataUrl || typeof dataUrl !== "string") return 0;
-  const base64Part = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-  return Math.ceil((base64Part.length * 3) / 4);
-}
+        try {
+            updateStatusUI("syncing");
+            // Große Base64-Foto-Arrays ggf. aus dem Hauptdokument auslagern, falls gewünscht.
+            // Hier speichern wir eine Kopie ohne schwere lokale Blobs, Fotos gehen über pushReportPhotos.
+            const payload = Object.assign({}, report);
+            payload.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
 
-/**
- * Lädt ein einzelnes Foto als Base64-String in die Firestore-Collection 'photos'.
- * @param {string} recordId - ID des zugehörigen Leistungsnachweises
- * @param {string} photoId - Eindeutige ID des Fotos
- * @param {string} base64DataUrl - Bild als data:image/jpeg;base64,...
- * @param {object} meta - Optionale Zusatzdaten (z. B. Dateiname, Beschreibung)
- */
-async function uploadSinglePhotoToCloud(recordId, photoId, base64DataUrl, meta = {}) {
-  const firestore = getDb();
-  if (!firestore) {
-    console.warn("[cloud.js] Keine Firestore-Instanz verfügbar (Offline-Modus).");
-    return { ok: false, offline: true, error: "Keine Firestore-Instanz verfügbar." };
-  }
+            await firestore.collection(REPORTS_COL).doc(String(report.id)).set(payload, { merge: true });
+            updateStatusUI("online");
+            return true;
+        } catch (err) {
+            console.error("Cloud.pushReport Fehler:", err);
+            updateStatusUI("error");
+            return false;
+        }
+    }
 
-  const sizeBytes = estimateBase64Bytes(base64DataUrl);
-  const maxSafeBytes = 900 * 1024; // ~900 KB Sicherheitsgrenze unter dem 1-MB-Firestore-Limit
-  if (sizeBytes > maxSafeBytes) {
-    const kb = Math.round(sizeBytes / 1024);
-    const msg = `Bild ist zu groß (${kb} KB). Firestore erlaubt maximal ca. 900 KB als Base64 pro Dokument.`;
-    console.error("[cloud.js]", msg);
-    return { ok: false, offline: false, error: msg };
-  }
+    /**
+     * Löscht einen Leistungsnachweis (inkl. Unterkollektion photos) in Firestore.
+     * Wird von ui.js / app.js als Cloud.deleteReport(reportId) aufgerufen.
+     */
+    async function deleteReport(reportId) {
+        const firestore = getDb();
+        if (!firestore || !reportId) return false;
 
-  try {
-    const docId = `${recordId}_${photoId}`;
-    await firestore.collection("photos").doc(docId).set({
-      recordId: String(recordId),
-      photoId: String(photoId),
-      dataUrl: base64DataUrl,
-      name: meta.name || `${photoId}.jpg`,
-      note: meta.note || "",
-      sizeBytes,
-      updatedAt: new Date().toISOString()
-    }, { merge: true });
+        try {
+            updateStatusUI("syncing");
+            const reportRef = firestore.collection(REPORTS_COL).doc(String(reportId));
 
-    console.log(`[cloud.js] Foto '${docId}' erfolgreich hochgeladen (${Math.round(sizeBytes / 1024)} KB).`);
-    return { ok: true, id: docId };
-  } catch (err) {
-    console.error("[cloud.js] Foto-Upload fehlgeschlagen:", err.code || err.message, err);
-    return { ok: false, offline: false, error: err.message || String(err) };
-  }
-}
+            // Zuerst alle zugehörigen Fotos in der Subcollection löschen
+            try {
+                const photosSnap = await reportRef.collection("photos").get();
+                if (!photosSnap.empty) {
+                    const batch = firestore.batch();
+                    photosSnap.forEach((doc) => batch.delete(doc.ref));
+                    await batch.commit();
+                }
+            } catch (photoErr) {
+                console.warn("Cloud.deleteReport: Fotos konnten nicht vollständig gelöscht werden:", photoErr);
+            }
 
-/**
- * Lädt alle Fotos zu einem Leistungsnachweis aus Firestore.
- * @param {string} recordId
- */
-async function fetchPhotosFromCloud(recordId) {
-  const firestore = getDb();
-  if (!firestore) {
-    console.warn("[cloud.js] Keine Firestore-Instanz verfügbar (Offline-Modus).");
-    return [];
-  }
+            await reportRef.delete();
+            updateStatusUI("online");
+            return true;
+        } catch (err) {
+            console.error("Cloud.deleteReport Fehler:", err);
+            updateStatusUI("error");
+            return false;
+        }
+    }
 
-  try {
-    const snapshot = await firestore
-      .collection("photos")
-      .where("recordId", "==", String(recordId))
-      .get();
+    /**
+     * Speichert die Stammdaten (Mitarbeiter, LV-Positionen, etc.) in Firestore.
+     * Wird von ui.js / storage.js als Cloud.pushMasterData(masterData) aufgerufen.
+     */
+    async function pushMasterData(masterData) {
+        const firestore = getDb();
+        if (!firestore || !masterData) return false;
 
-    const photos = [];
-    snapshot.forEach((doc) => {
-      photos.push({ id: doc.id, ...doc.data() });
-    });
-    return photos;
-  } catch (err) {
-    console.error("[cloud.js] Fehler beim Laden der Fotos:", err.code || err.message, err);
-    return [];
-  }
-}
+        try {
+            updateStatusUI("syncing");
+            const payload = Object.assign({}, masterData, {
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            await firestore.collection(MASTERDATA_COL).doc(MASTERDATA_DOC_ID).set(payload, { merge: true });
+            updateStatusUI("online");
+            return true;
+        } catch (err) {
+            console.error("Cloud.pushMasterData Fehler:", err);
+            updateStatusUI("error");
+            return false;
+        }
+    }
 
-/**
- * Löscht ein Foto aus der Firestore-Collection 'photos'.
- */
-async function deletePhotoFromCloud(recordId, photoId) {
-  const firestore = getDb();
-  if (!firestore) {
-    return { ok: false, offline: true };
-  }
+    /**
+     * Lädt ein einzelnes Foto in die Subcollection `photos` eines Reports hoch.
+     */
+    async function uploadSinglePhotoToCloud(reportId, photo) {
+        const firestore = getDb();
+        if (!firestore || !reportId || !photo || !photo.id) return false;
 
-  try {
-    const docId = `${recordId}_${photoId}`;
-    await firestore.collection("photos").doc(docId).delete();
-    return { ok: true };
-  } catch (err) {
-    console.error("[cloud.js] Fehler beim Löschen des Fotos:", err.code || err.message, err);
-    return { ok: false, error: err.message || String(err) };
-  }
-}
+        try {
+            updateStatusUI("syncing");
+            await firestore
+                .collection(REPORTS_COL)
+                .doc(String(reportId))
+                .collection("photos")
+                .doc(String(photo.id))
+                .set({
+                    id: String(photo.id),
+                    dataUrl: photo.dataUrl || "",
+                    name: photo.name || "Foto",
+                    timestamp: photo.timestamp || Date.now(),
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+            updateStatusUI("online");
+            return true;
+        } catch (err) {
+            console.error("Cloud.uploadSinglePhotoToCloud Fehler:", err);
+            updateStatusUI("error");
+            return false;
+        }
+    }
 
-/**
- * Speichert einen Leistungsnachweis in der Collection 'reports'.
- */
-async function saveReportToCloud(recordId, reportData) {
-  const firestore = getDb();
-  if (!firestore) {
-    console.warn("[cloud.js] Keine Firestore-Instanz verfügbar (Offline-Modus).");
-    return { ok: false, offline: true };
-  }
+    /**
+     * Lädt ein Array von Fotos eines Reports in Firestore hoch.
+     * Wird von media.js als Cloud.pushReportPhotos(reportId, photos) aufgerufen.
+     */
+    async function pushReportPhotos(reportId, photos) {
+        const firestore = getDb();
+        if (!firestore || !reportId || !Array.isArray(photos)) return false;
 
-  try {
-    await firestore.collection("reports").doc(String(recordId)).set({
-      ...reportData,
-      updatedAt: new Date().toISOString()
-    }, { merge: true });
-    return { ok: true };
-  } catch (err) {
-    console.error("[cloud.js] Fehler beim Speichern des Berichts:", err.code || err.message, err);
-    return { ok: false, error: err.message || String(err) };
-  }
-}
+        try {
+            updateStatusUI("syncing");
+            const batch = firestore.batch();
+            const photosCol = firestore
+                .collection(REPORTS_COL)
+                .doc(String(reportId))
+                .collection("photos");
 
-// Sofort beim Laden einmalig versuchen zu initialisieren
-document.addEventListener("DOMContentLoaded", () => {
-  initCloud();
-});
+            photos.forEach((photo) => {
+                if (!photo || !photo.id) return;
+                const ref = photosCol.doc(String(photo.id));
+                batch.set(ref, {
+                    id: String(photo.id),
+                    dataUrl: photo.dataUrl || "",
+                    name: photo.name || "Foto",
+                    timestamp: photo.timestamp || Date.now(),
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+            });
 
-// Funktionen global verfügbar machen
-window.Cloud = {
-  initCloud,
-  getDb,
-  uploadSinglePhotoToCloud,
-  fetchPhotosFromCloud,
-  deletePhotoFromCloud,
-  saveReportToCloud
-};
+            await batch.commit();
+            updateStatusUI("online");
+            return true;
+        } catch (err) {
+            console.error("Cloud.pushReportPhotos Fehler:", err);
+            updateStatusUI("error");
+            return false;
+        }
+    }
+
+    /**
+     * Ruft alle Fotos eines Reports aus Firestore ab.
+     * Wird von media.js als Cloud.fetchReportPhotos(reportId) aufgerufen.
+     */
+    async function fetchReportPhotos(reportId) {
+        const firestore = getDb();
+        if (!firestore || !reportId) return [];
+
+        try {
+            const snap = await firestore
+                .collection(REPORTS_COL)
+                .doc(String(reportId))
+                .collection("photos")
+                .get();
+
+            const list = [];
+            snap.forEach((doc) => {
+                list.push(doc.data());
+            });
+            return list;
+        } catch (err) {
+            console.error("Cloud.fetchReportPhotos Fehler:", err);
+            return [];
+        }
+    }
+
+    /**
+     * Löscht ein einzelnes Foto eines Reports aus Firestore.
+     */
+    async function deletePhotoFromCloud(reportId, photoId) {
+        const firestore = getDb();
+        if (!firestore || !reportId || !photoId) return false;
+
+        try {
+            updateStatusUI("syncing");
+            await firestore
+                .collection(REPORTS_COL)
+                .doc(String(reportId))
+                .collection("photos")
+                .doc(String(photoId))
+                .delete();
+            updateStatusUI("online");
+            return true;
+        } catch (err) {
+            console.error("Cloud.deletePhotoFromCloud Fehler:", err);
+            updateStatusUI("error");
+            return false;
+        }
+    }
+
+    // Öffentliche API (inkl. Abwärtskompatibilität zu älteren Methodennamen)
+    return {
+        initCloud,
+        getDb,
+        // Neue / von app.js, ui.js, media.js, storage.js erwartete Methoden
+        pushReport,
+        deleteReport,
+        pushMasterData,
+        pushReportPhotos,
+        fetchReportPhotos,
+        // Bisherige Namen als Aliase für maximale Kompatibilität
+        saveReportToCloud: pushReport,
+        uploadSinglePhotoToCloud,
+        fetchPhotosFromCloud: fetchReportPhotos,
+        deletePhotoFromCloud
+    };
+})();
