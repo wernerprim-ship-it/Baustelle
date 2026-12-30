@@ -1,7 +1,8 @@
 /* ==========================================================================
    cloud.js – Firebase Cloud Firestore Synchronisation (v8 / Compat)
-   Inkl. Auth-Guard (onAuthStateChanged) und Warteschlange für Stammdaten,
-   damit Schreibzugriffe erst nach erfolgreichem Login erfolgen.
+   Inkl. Auth-Guard (onAuthStateChanged), Warteschlange für Stammdaten sowie
+   fetchReports() und fetchMasterData() zum Laden der Cloud-Daten (auch im
+   Inkognitomodus / bei leerem lokalem Speicher).
    ========================================================================== */
 
 window.Cloud = (function () {
@@ -119,6 +120,75 @@ window.Cloud = (function () {
         } else {
             el.textContent = "Cloud: Offline";
             el.style.color = "#6b7280";
+        }
+    }
+
+    /**
+     * Lädt alle Leistungsnachweise aus Firestore (z. B. nach Login oder im Inkognitomodus).
+     */
+    async function fetchReports() {
+        const firestore = getDb();
+        if (!firestore) return [];
+
+        const user = auth ? await waitForAuth() : null;
+        if (auth && !user) {
+            console.warn("Cloud.fetchReports: Noch nicht eingeloggt – leeres Array.");
+            return [];
+        }
+
+        try {
+            updateStatusUI("syncing");
+            const snap = await firestore.collection(REPORTS_COL).get();
+            const reports = [];
+            snap.forEach((doc) => {
+                const data = doc.data() || {};
+                if (!data.id) {
+                    data.id = doc.id;
+                }
+                reports.push(data);
+            });
+            updateStatusUI("online");
+            console.log(`Cloud.fetchReports: ${reports.length} Leistungsnachweise geladen.`);
+            return reports;
+        } catch (err) {
+            console.error("Cloud.fetchReports Fehler:", err);
+            updateStatusUI("error");
+            return [];
+        }
+    }
+
+    /**
+     * Lädt die globalen Stammdaten aus Firestore.
+     */
+    async function fetchMasterData() {
+        const firestore = getDb();
+        if (!firestore) return null;
+
+        const user = auth ? await waitForAuth() : null;
+        if (auth && !user) {
+            console.warn("Cloud.fetchMasterData: Noch nicht eingeloggt – null.");
+            return null;
+        }
+
+        try {
+            updateStatusUI("syncing");
+            const docSnap = await firestore
+                .collection(MASTERDATA_COL)
+                .doc(MASTERDATA_DOC_ID)
+                .get();
+
+            updateStatusUI("online");
+            if (docSnap.exists) {
+                console.log("Cloud.fetchMasterData: Stammdaten geladen.");
+                return docSnap.data();
+            } else {
+                console.log("Cloud.fetchMasterData: Keine Stammdaten in der Cloud gefunden.");
+                return null;
+            }
+        } catch (err) {
+            console.error("Cloud.fetchMasterData Fehler:", err);
+            updateStatusUI("error");
+            return null;
         }
     }
 
@@ -377,6 +447,8 @@ window.Cloud = (function () {
         initCloud,
         getDb,
         waitForAuth,
+        fetchReports,
+        fetchMasterData,
         pushReport,
         deleteReport,
         pushMasterData,
