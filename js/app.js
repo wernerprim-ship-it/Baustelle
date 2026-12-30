@@ -739,8 +739,8 @@ let photoMetaSyncTimer = null;
 function schedulePhotoMetaCloudSync() {
  if (photoMetaSyncTimer) clearTimeout(photoMetaSyncTimer);
  photoMetaSyncTimer = setTimeout(() => {
-  if (window.StundenzettelCloud?.pushReportPhotos && currentReport?.id && Array.isArray(currentReport.fotos)) {
-   window.StundenzettelCloud.pushReportPhotos(currentReport.id, currentReport.fotos).then((synced) => {
+  if (window.Cloud?.pushReportPhotos && currentReport?.id && Array.isArray(currentReport.fotos)) {
+   window.Cloud.pushReportPhotos(currentReport.id, currentReport.fotos).then((synced) => {
     if (Array.isArray(synced) && window.StundenzettelApp?.updateLocalPhotoSyncState) {
      window.StundenzettelApp.updateLocalPhotoSyncState(currentReport.id, synced);
     }
@@ -795,8 +795,8 @@ currentReport.cloudPhotoCount = currentReport.fotos.filter((p) => p && p.cloudSy
 saveDraft(); 
 renderPhotos(); 
 showToast('Foto entfernt.', 'info');
-if (window.StundenzettelCloud?.pushReportPhotos && currentReport?.id) {
- window.StundenzettelCloud.pushReportPhotos(currentReport.id, currentReport.fotos).then((synced) => {
+if (window.Cloud?.pushReportPhotos && currentReport?.id) {
+ window.Cloud.pushReportPhotos(currentReport.id, currentReport.fotos).then((synced) => {
   if (Array.isArray(synced) && window.StundenzettelApp?.updateLocalPhotoSyncState) {
    window.StundenzettelApp.updateLocalPhotoSyncState(currentReport.id, synced);
   }
@@ -1059,9 +1059,9 @@ dup.id = generateNextDocumentId(true);
 dup.datum = getTodayISO(); 
 dup.updatedAt = new Date().toISOString(); 
 let sourceFotos = Array.isArray(dup.fotos) ? dup.fotos : [];
-if (sourceFotos.length === 0 && Number(found.cloudPhotoCount || 0) > 0 && window.StundenzettelCloud?.fetchReportPhotos) {
+if (sourceFotos.length === 0 && Number(found.cloudPhotoCount || 0) > 0 && window.Cloud?.fetchReportPhotos) {
  try {
-  sourceFotos = await window.StundenzettelCloud.fetchReportPhotos(found.id);
+  sourceFotos = await window.Cloud.fetchReportPhotos(found.id);
  } catch (e) {
   sourceFotos = [];
  }
@@ -1094,10 +1094,10 @@ showToast(`Kopie mit neuer Nummer (${dup.id}) erstellt.`, 'success');
 } else if (action === 'backup-single') {
     if (typeof exportSingleReportBackup === 'function') {
         let repToExport = JSON.parse(JSON.stringify(found));
-        if ((!Array.isArray(repToExport.fotos) || repToExport.fotos.length === 0) && Number(found.cloudPhotoCount || 0) > 0 && window.StundenzettelCloud?.fetchReportPhotos) {
+        if ((!Array.isArray(repToExport.fotos) || repToExport.fotos.length === 0) && Number(found.cloudPhotoCount || 0) > 0 && window.Cloud?.fetchReportPhotos) {
             try {
                 showToast('Cloud-Fotos werden für die JSON-Sicherung geladen...', 'info');
-                repToExport.fotos = await window.StundenzettelCloud.fetchReportPhotos(found.id);
+                repToExport.fotos = await window.Cloud.fetchReportPhotos(found.id);
             } catch (err) {}
         }
         exportSingleReportBackup(repToExport);
@@ -1111,8 +1111,8 @@ confirmText: 'Löschen'
 if (!ok) return; 
 savedReports = savedReports.filter((r) => r.id !== id); 
 await idbStore.set(STORAGE_KEY_REPORTS, savedReports); 
-if (window.StundenzettelCloud?.deleteReport) { 
-window.StundenzettelCloud.deleteReport(id); 
+if (window.Cloud?.deleteReport) { 
+window.Cloud.deleteReport(id); 
 } 
 updateArchiveBadge(); 
 updateStorageQuotaUI(); 
