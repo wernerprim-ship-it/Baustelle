@@ -191,7 +191,7 @@ const DEFAULT_MASTER_DATA = {
 };
 
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
+const window.firebaseConfig = {
   apiKey: "AIzaSyAbHvHz17xkJJanhvsom-zyw4H2lg918ys",
   authDomain: "nachweis-5e6ac.firebaseapp.com",
   projectId: "nachweis-5e6ac",
