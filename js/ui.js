@@ -1714,8 +1714,8 @@ try {
 await saveDraft(); 
 updateArchiveBadge(); 
 updateStorageQuotaUI(); 
-if (window.StundenzettelCloud?.pushReport) { 
-window.StundenzettelCloud.pushReport(clone); 
+if (window.Cloud?.pushReport) { 
+window.Cloud.pushReport(clone); 
 } 
 showToast(`Leistungsnachweis (${clone.id}) gespeichert!`, 'success'); 
 } 
@@ -2102,8 +2102,8 @@ renderPhotos();
 if (savedOk) { 
 showToast(`${addedCount} ${addedCount === 1 ? 'Foto' : 'Fotos'} hinzugefügt.`, 'success'); 
 }
-if (window.StundenzettelCloud?.pushReportPhotos && currentReport?.id) {
- window.StundenzettelCloud.pushReportPhotos(currentReport.id, currentReport.fotos).then((synced) => {
+if (window.Cloud?.pushReportPhotos && currentReport?.id) {
+ window.Cloud.pushReportPhotos(currentReport.id, currentReport.fotos).then((synced) => {
   if (Array.isArray(synced) && window.StundenzettelApp?.updateLocalPhotoSyncState) {
    window.StundenzettelApp.updateLocalPhotoSyncState(currentReport.id, synced);
   }
