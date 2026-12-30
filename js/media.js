@@ -231,10 +231,10 @@ requestAnimationFrame(() => autoResizeAllFields(gridEl));
 
 
 async function reloadCurrentReportPhotosFromCloud(silent = false) {
- if (!currentReport?.id || !window.StundenzettelCloud?.fetchReportPhotos) return;
+ if (!currentReport?.id || !window.Cloud?.fetchReportPhotos) return;
  if (!silent) showToast('Lade Fotos aus der Cloud...', 'info');
  try {
-  const cloudPhotos = await window.StundenzettelCloud.fetchReportPhotos(currentReport.id);
+  const cloudPhotos = await window.Cloud.fetchReportPhotos(currentReport.id);
   if (Array.isArray(cloudPhotos) && cloudPhotos.length > 0) {
    currentReport.fotos = cloudPhotos;
    currentReport.cloudPhotoCount = cloudPhotos.length;
