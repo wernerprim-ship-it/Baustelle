@@ -199,4 +199,4 @@ window.firebaseConfig = {
   measurementId: "G-LW6J3LLCZB"
 };
  // In config.js
-const COMPANY_LOGO = "felten_logo.jpg"; // oder "assets/logo.png"
+const COMPANY_LOGO = "assets/logo.png"; // oder "assets/logo.png"
