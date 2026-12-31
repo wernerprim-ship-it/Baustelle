@@ -6,6 +6,7 @@
  * - Explizite Registrierung an window.Cloud (damit ui.js, storage.js & app.js sie finden)
  * - Automatische Initialisierung (erkennt firebaseConfig & FIREBASE_CONFIG)
  * - Automatischer anonymer Login (signInAnonymously), falls kein Nutzer angemeldet ist
+ * - Korrigiertes waitForAuth() / onAuthStateChanged() ohne Race Condition beim Abruf
  * - Saubere Unterstützung für report.fotos (deutsch) UND report.photos (englisch)
  * - Neue Methode pushReportPhotos(reportId, fotos) für sofortigen Foto-Upload aus ui.js
  * - Robuste Retry-Warteschlange (pendingMasterData) mit Deep-Clone
@@ -101,12 +102,14 @@ const Cloud = (function () {
         if (auth) {
             auth.onAuthStateChanged(async (user) => {
                 currentUser = user;
-                if (authReadyResolve) {
-                    authReadyResolve(user);
-                    authReadyResolve = null;
-                }
 
                 if (user) {
+                    // ERST auflösen, wenn ein echter oder anonymer Nutzer angemeldet ist!
+                    if (authReadyResolve) {
+                        authReadyResolve(user);
+                        authReadyResolve = null;
+                    }
+
                     console.log("Cloud: Angemeldet als", user.email || user.uid);
                     updateStatusUI("online");
 
@@ -124,6 +127,11 @@ const Cloud = (function () {
                     updateStatusUI("offline");
                     auth.signInAnonymously().catch((err) => {
                         console.error("Cloud: Anonymer Login fehlgeschlagen:", err);
+                        // Nur im Fehlerfall mit null auflösen, damit waitForAuth nicht hängt
+                        if (authReadyResolve) {
+                            authReadyResolve(null);
+                            authReadyResolve = null;
+                        }
                     });
                 }
             });
@@ -151,6 +159,7 @@ const Cloud = (function () {
                 if (!data.id) data.id = doc.id;
                 reports.push(data);
             });
+            console.log(`Cloud.fetchReports OK: ${reports.length} Berichte geladen.`);
             updateStatusUI("online");
             return reports;
         } catch (err) {
