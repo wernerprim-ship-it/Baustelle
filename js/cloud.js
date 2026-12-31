@@ -3,7 +3,7 @@
  * Digitaler Leistungsnachweis – Schreinerei Edwin Felten
  *
  * Enthält:
- * - Automatische Initialisierung beim Laden von cloud.js
+ * - Automatische Initialisierung beim Laden von cloud.js (erkennt firebaseConfig & FIREBASE_CONFIG)
  * - Automatischer anonymer Login (signInAnonymously), falls kein Nutzer angemeldet ist
  * - Sauberes Auth-Handling mit waitForAuth() und onAuthStateChanged()
  * - Robuste Retry-Warteschlange (pendingMasterData) mit Deep-Clone
@@ -76,13 +76,12 @@ const Cloud = (function () {
             return false;
         }
 
-const fbConfig =
-    config ||
-    (typeof firebaseConfig  !== "undefined" ? firebaseConfig : null) ||
-    (typeof FIREBASE_CONFIG !== "undefined" ? FIREBASE_CONFIG : null);
+        const fbConfig =
+            config ||
+            (typeof firebaseConfig !== "undefined" ? firebaseConfig : null) ||
+            (typeof FIREBASE_CONFIG !== "undefined" ? FIREBASE_CONFIG : null);
 
-        
-		if (!fbConfig || !fbConfig.projectId) {
+        if (!fbConfig || !fbConfig.projectId) {
             console.warn("Cloud: Keine gültige Firebase-Konfiguration gefunden.");
             updateStatusUI("offline");
             return false;
