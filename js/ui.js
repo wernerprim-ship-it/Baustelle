@@ -2,7 +2,7 @@
 
 // =========================================================================
 // BENUTZEROBERFLÄCHE, FORMATIERUNG, POSITIONEN, SPRACHEINGABE & AUTOCOMPLETE
-// Aktueller Stand: window.Cloud, Azubi 1L–3L, sauber abgestimmt auf app.js
+// Aktueller Stand: window.Cloud, Azubi 1L–3L, inkl. Archiv-Klick-Handler
 // =========================================================================
 function autoResizeField(el) {
     if (!el || el.tagName !== 'TEXTAREA') return;
@@ -1969,3 +1969,96 @@ async function startNextDayReport() {
     updateArchiveBadge();
     showToast(`Folgetag (${formatDateGerman(nextDateISO)}, Beleg ${currentReport.id}) vorbereitet.`, 'success');
 }
+
+// =========================================================================
+// ARCHIV-LISTE: KLICK-HANDLER (Laden, Export, Duplizieren, Löschen)
+// =========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    const historyListEl = document.getElementById('history-list');
+    if (!historyListEl) return;
+
+    historyListEl.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-hist-action]');
+        if (!btn) return;
+
+        const action = btn.dataset.histAction;
+        const id = btn.dataset.id;
+        if (!id) return;
+
+        const report = savedReports.find((r) => r.id === id);
+        if (!report) return;
+
+        if (action === 'load' || action === 'export') {
+            currentReport = normalizeReport(JSON.parse(JSON.stringify(report)));
+            activePositionIndex = 0;
+            signatureEditMode.contractor = false;
+            signatureEditMode.customer = false;
+            await saveDraft();
+
+            renderHeaderFields();
+            renderBillingFields();
+            renderPositions();
+            renderPhotos();
+            renderSignatures();
+            updateArchiveBadge();
+            closeHistoryDrawer();
+
+            if ((!currentReport.fotos || currentReport.fotos.length === 0) && Number(currentReport.cloudPhotoCount || 0) > 0) {
+                if (window.Cloud?.pullReportPhotos) {
+                    window.Cloud.pullReportPhotos(currentReport.id).then(async (cloudPhotos) => {
+                        if (Array.isArray(cloudPhotos) && cloudPhotos.length > 0 && currentReport.id === id) {
+                            currentReport.fotos = cloudPhotos;
+                            await saveDraft();
+                            renderPhotos();
+                        }
+                    });
+                }
+            }
+
+            showToast(`Nachweis ${currentReport.id} geladen.`, 'success');
+
+            if (action === 'export') {
+                const exportBtn = document.getElementById('btn-open-export') || document.getElementById('btn-export-modal');
+                if (exportBtn) exportBtn.click();
+            }
+        } else if (action === 'duplicate') {
+            const copy = normalizeReport(JSON.parse(JSON.stringify(report)));
+            copy.id = generateNextDocumentId(true);
+            copy.datum = getTodayISO();
+            copy.updatedAt = new Date().toISOString();
+            copy.signatures = {
+                contractor: '',
+                customer: '',
+                contractorPlaceDate: buildDefaultSignaturePlaceDate('contractor', copy),
+                customerPlaceDate: buildDefaultSignaturePlaceDate('customer', copy)
+            };
+            currentReport = copy;
+            activePositionIndex = 0;
+            await saveDraft();
+            renderHeaderFields();
+            renderBillingFields();
+            renderPositions();
+            renderPhotos();
+            renderSignatures();
+            updateArchiveBadge();
+            closeHistoryDrawer();
+            showToast(`Duplikat (${copy.id}) angelegt.`, 'success');
+        } else if (action === 'delete') {
+            const ok = await showConfirmDialog({
+                title: `Nachweis ${id} löschen?`,
+                message: `Der Nachweis für „${report.kunde || 'Unbekannt'}“ (${formatDateGerman(report.datum)}) wird dauerhaft entfernt.`,
+                confirmText: 'Löschen'
+            });
+            if (!ok) return;
+
+            savedReports = savedReports.filter((r) => r.id !== id);
+            await idbStore.set(STORAGE_KEY_REPORTS, savedReports);
+            if (window.Cloud?.deleteReport) {
+                window.Cloud.deleteReport(id);
+            }
+            updateArchiveBadge();
+            renderHistoryList(document.getElementById('history-search')?.value || '');
+            showToast(`Nachweis ${id} gelöscht.`, 'info');
+        }
+    });
+});
