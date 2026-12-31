@@ -65,7 +65,6 @@ extra: 'USTD-ID-Nr. DE 309493189',
 logoDataUrl: '' 
 }; 
 
-
 const DEFAULT_CARPENTRY_SVG =
   "data:image/svg+xml;charset=utf-8," +
   encodeURIComponent(`
@@ -74,8 +73,6 @@ const DEFAULT_CARPENTRY_SVG =
   <path d="M32 28h56v14H48v16h32v14H48v24H32V28z" fill="#f59e0b"/>
   <rect x="64" y="76" width="24" height="14" rx="2" fill="#e2e8f0"/>
 </svg>`);
-
- 
 
 const QUALIFICATION_LEVELS = [ 
 { key: 'meister', label: 'Meister', shortLabel: 'Meister', badgeClass: 'bg-indigo-50 text-indigo-800 border-indigo-200' }, 
@@ -194,15 +191,16 @@ const DEFAULT_MASTER_DATA = {
   }
 };
 
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-window.firebaseConfig = {
-  apiKey: "AIzaSyAbHvHz17xkJJanhvsom-zyw4H2lg918ys",
-  authDomain: "nachweis-5e6ac.firebaseapp.com",
-  projectId: "nachweis-5e6ac",
-  storageBucket: "nachweis-5e6ac.firebasestorage.app",
-  messagingSenderId: "703975851475",
-  appId: "1:703975851475:web:165bc09a96a2c29a7d9b26",
-  measurementId: "G-LW6J3LLCZB"
-};
- // In config.js
-const COMPANY_LOGO = "assets/logo.png"; // oder "assets/logo.png"
+ // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
+ 
+ 
+ // Your web app's Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyBqk7TsvuVm5f7QPOuqq8Aj91NWtu9lfzg",
+    authDomain: "meines-7d49d.firebaseapp.com",
+    projectId: "meines-7d49d",
+    storageBucket: "meines-7d49d.firebasestorage.app",
+    messagingSenderId: "559195486385",
+    appId: "1:559195486385:web:8279168c81ce97fd7c0a90"
+  };
