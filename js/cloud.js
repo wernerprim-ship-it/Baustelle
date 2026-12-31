@@ -76,8 +76,13 @@ const Cloud = (function () {
             return false;
         }
 
-        const fbConfig = config || (typeof FIREBASE_CONFIG !== "undefined" ? FIREBASE_CONFIG : null);
-        if (!fbConfig || !fbConfig.projectId) {
+const fbConfig =
+    config ||
+    (typeof firebaseConfig  !== "undefined" ? firebaseConfig : null) ||
+    (typeof FIREBASE_CONFIG !== "undefined" ? FIREBASE_CONFIG : null);
+
+        
+		if (!fbConfig || !fbConfig.projectId) {
             console.warn("Cloud: Keine gültige Firebase-Konfiguration gefunden.");
             updateStatusUI("offline");
             return false;
