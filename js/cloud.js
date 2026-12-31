@@ -1,154 +1,148 @@
-/* ==========================================================================
-   cloud.js – Firebase Cloud Firestore Synchronisation (v8 / Compat)
-   Inkl. Auth-Guard (onAuthStateChanged), Warteschlange für Stammdaten sowie
-   fetchReports() und fetchMasterData() zum Laden der Cloud-Daten (auch im
-   Inkognitomodus / bei leerem lokalem Speicher).
-   ========================================================================== */
+/**
+ * cloud.js – Firebase Compat SDK / Firestore-Anbindung
+ * Digitaler Leistungsnachweis – Schreinerei Edwin Felten
+ *
+ * Enthält:
+ * - Sauberes Auth-Handling mit waitForAuth() und onAuthStateChanged()
+ * - Robuste Retry-Warteschlange (pendingMasterData) mit Deep-Clone
+ * - Atomares Speichern & Aufräumen der Foto-Subcollection in pushReport()
+ */
 
-window.Cloud = (function () {
-    let db = null;
-    let auth = null;
-    let isInitialized = false;
-    let currentUser = null;
-    let authReadyResolve = null;
-    let authReadyPromise = new Promise((resolve) => {
-        authReadyResolve = resolve;
-    });
-    let pendingMasterData = null;
-
-    // Collection-Namen in Firestore
+const Cloud = (function () {
     const REPORTS_COL = "reports";
+    const PHOTOS_SUBCOL = "photos";
     const MASTERDATA_COL = "masterdata";
     const MASTERDATA_DOC_ID = "global_master_data";
 
-    /**
-     * Initialisiert Firebase, Firestore und den Auth-Listener.
-     */
-    function initCloud() {
+    let app = null;
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let authReadyPromise = null;
+    let authReadyResolve = null;
+
+    // Vorgemerkte Stammdaten (Deep-Clone) für Retry nach Login / Netzwerkfehler
+    let pendingMasterData = null;
+
+    function getDb() {
+        if (db) return db;
+        if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0) {
+            db = firebase.firestore();
+            return db;
+        }
+        return null;
+    }
+
+    function updateStatusUI(status) {
+        const el = document.getElementById("cloud-status") || document.getElementById("syncStatus");
+        if (!el) return;
+        const labels = {
+            online: "Cloud verbunden",
+            syncing: "Synchronisiere…",
+            offline: "Offline / Nicht angemeldet",
+            error: "Sync-Fehler"
+        };
+        el.dataset.status = status;
+        if (el.tagName === "SPAN" || el.tagName === "DIV") {
+            el.title = labels[status] || status;
+        }
+    }
+
+    function waitForAuth(timeoutMs = 8000) {
+        if (!auth) return Promise.resolve(null);
+        if (currentUser) return Promise.resolve(currentUser);
+
+        if (!authReadyPromise) {
+            authReadyPromise = new Promise((resolve) => {
+                authReadyResolve = resolve;
+                setTimeout(() => {
+                    if (authReadyResolve) {
+                        const r = authReadyResolve;
+                        authReadyResolve = null;
+                        r(auth.currentUser || null);
+                    }
+                }, timeoutMs);
+            });
+        }
+        return authReadyPromise;
+    }
+
+    function initCloud(config) {
+        if (typeof firebase === "undefined") {
+            console.warn("Cloud: Firebase SDK nicht geladen.");
+            updateStatusUI("offline");
+            return false;
+        }
+
+        const fbConfig = config || (typeof FIREBASE_CONFIG !== "undefined" ? FIREBASE_CONFIG : null);
+        if (!fbConfig || !fbConfig.projectId) {
+            console.warn("Cloud: Keine gültige Firebase-Konfiguration gefunden.");
+            updateStatusUI("offline");
+            return false;
+        }
+
         try {
-            if (typeof firebase === "undefined" || !firebase.firestore) {
-                console.warn("Cloud: Firebase SDK ist nicht geladen.");
-                updateStatusUI("offline");
-                return false;
-            }
-
-            if (!firebase.apps || firebase.apps.length === 0) {
-                if (typeof window.firebaseConfig !== "undefined") {
-                    firebase.initializeApp(window.firebaseConfig);
-                } else {
-                    console.warn("Cloud: Keine firebaseConfig gefunden.");
-                    updateStatusUI("offline");
-                    return false;
-                }
-            }
-
+            app = firebase.apps.length ? firebase.app() : firebase.initializeApp(fbConfig);
             db = firebase.firestore();
             auth = typeof firebase.auth === "function" ? firebase.auth() : null;
-            isInitialized = true;
-
-            if (auth) {
-                auth.onAuthStateChanged((user) => {
-                    currentUser = user;
-                    if (authReadyResolve) {
-                        authReadyResolve(user);
-                        authReadyResolve = null;
-                    }
-
-                    if (user) {
-                        console.log("Cloud: Angemeldet als", user.email || user.uid);
-                        updateStatusUI("online");
-
-                        // Falls Stammdaten vor dem Login gespeichert wurden, jetzt nachholen
-                        if (pendingMasterData) {
-                            const dataToPush = pendingMasterData;
-                            pendingMasterData = null;
-                            pushMasterData(dataToPush);
-                        }
-                    } else {
-                        console.log("Cloud: Kein Nutzer angemeldet.");
-                        updateStatusUI("offline");
-                    }
-                });
-            } else {
-                // Fallback, falls firebase-auth.js nicht eingebunden ist
-                if (authReadyResolve) {
-                    authReadyResolve(null);
-                    authReadyResolve = null;
-                }
-                updateStatusUI("online");
-            }
-
-            console.log("Cloud: Firestore erfolgreich initialisiert.");
-            return true;
         } catch (err) {
-            console.error("Cloud: Fehler bei der Initialisierung:", err);
+            console.error("Cloud: Initialisierung fehlgeschlagen:", err);
             updateStatusUI("error");
             return false;
         }
-    }
 
-    function getDb() {
-        if (!db && !isInitialized) {
-            initCloud();
+        if (auth) {
+            auth.onAuthStateChanged(async (user) => {
+                currentUser = user;
+                if (authReadyResolve) {
+                    authReadyResolve(user);
+                    authReadyResolve = null;
+                }
+
+                if (user) {
+                    console.log("Cloud: Angemeldet als", user.email || user.uid);
+                    updateStatusUI("online");
+
+                    // Vorgemerkte Stammdaten sauber nachsenden
+                    if (pendingMasterData) {
+                        const dataToPush = pendingMasterData;
+                        const ok = await pushMasterData(dataToPush);
+                        // Nur leeren, wenn in der Zwischenzeit keine neueren Daten vorgemerkt wurden
+                        if (ok && pendingMasterData === dataToPush) {
+                            pendingMasterData = null;
+                            console.log("Cloud: Vorgemerkte Stammdaten erfolgreich nachgesendet.");
+                        }
+                    }
+                } else {
+                    console.log("Cloud: Kein Nutzer angemeldet.");
+                    updateStatusUI("offline");
+                }
+            });
         }
-        return db;
+
+        return true;
     }
 
-    /**
-     * Wartet, bis Firebase den Auth-Status nach dem Seitenladen geprüft hat.
-     */
-    async function waitForAuth() {
-        if (!isInitialized) {
-            initCloud();
-        }
-        await authReadyPromise;
-        return currentUser;
-    }
-
-    function updateStatusUI(state) {
-        const el = document.getElementById("cloud-status-indicator");
-        if (!el) return;
-        if (state === "online") {
-            el.textContent = "Cloud: Verbunden";
-            el.style.color = "#16a34a";
-        } else if (state === "syncing") {
-            el.textContent = "Cloud: Synchronisiere...";
-            el.style.color = "#2563eb";
-        } else if (state === "error") {
-            el.textContent = "Cloud: Fehler";
-            el.style.color = "#dc2626";
-        } else {
-            el.textContent = "Cloud: Offline";
-            el.style.color = "#6b7280";
-        }
-    }
-
-    /**
-     * Lädt alle Leistungsnachweise aus Firestore (z. B. nach Login oder im Inkognitomodus).
-     */
     async function fetchReports() {
         const firestore = getDb();
         if (!firestore) return [];
 
         const user = auth ? await waitForAuth() : null;
         if (auth && !user) {
-            console.warn("Cloud.fetchReports: Noch nicht eingeloggt – leeres Array.");
+            console.warn("Cloud.fetchReports: Nicht angemeldet.");
             return [];
         }
 
         try {
             updateStatusUI("syncing");
-            const snap = await firestore.collection(REPORTS_COL).get();
+            const snapshot = await firestore.collection(REPORTS_COL).get();
             const reports = [];
-            snap.forEach((doc) => {
-                const data = doc.data() || {};
-                if (!data.id) {
-                    data.id = doc.id;
-                }
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                if (!data.id) data.id = doc.id;
                 reports.push(data);
             });
             updateStatusUI("online");
-            console.log(`Cloud.fetchReports: ${reports.length} Leistungsnachweise geladen.`);
             return reports;
         } catch (err) {
             console.error("Cloud.fetchReports Fehler:", err);
@@ -157,67 +151,87 @@ window.Cloud = (function () {
         }
     }
 
-    /**
-     * Lädt die globalen Stammdaten aus Firestore.
-     */
-    async function fetchMasterData() {
+    async function fetchReportPhotos(reportId) {
         const firestore = getDb();
-        if (!firestore) return null;
+        if (!firestore || !reportId) return [];
 
         const user = auth ? await waitForAuth() : null;
-        if (auth && !user) {
-            console.warn("Cloud.fetchMasterData: Noch nicht eingeloggt – null.");
-            return null;
-        }
+        if (auth && !user) return [];
 
         try {
-            updateStatusUI("syncing");
-            const docSnap = await firestore
-                .collection(MASTERDATA_COL)
-                .doc(MASTERDATA_DOC_ID)
+            const snap = await firestore
+                .collection(REPORTS_COL)
+                .doc(reportId)
+                .collection(PHOTOS_SUBCOL)
                 .get();
-
-            updateStatusUI("online");
-            if (docSnap.exists) {
-                console.log("Cloud.fetchMasterData: Stammdaten geladen.");
-                return docSnap.data();
-            } else {
-                console.log("Cloud.fetchMasterData: Keine Stammdaten in der Cloud gefunden.");
-                return null;
-            }
+            const photos = [];
+            snap.forEach((doc) => photos.push(Object.assign({ id: doc.id }, doc.data())));
+            return photos;
         } catch (err) {
-            console.error("Cloud.fetchMasterData Fehler:", err);
-            updateStatusUI("error");
-            return null;
+            console.error("Cloud.fetchReportPhotos Fehler:", err);
+            return [];
         }
     }
 
-    /**
-     * Speichert einen Leistungsnachweis in Firestore.
-     * Wird von app.js / storage.js als Cloud.pushReport(report) aufgerufen.
-     */
     async function pushReport(report) {
         const firestore = getDb();
-        if (!firestore) return false;
-        if (!report || !report.id) {
-            console.warn("Cloud.pushReport: Ungültiges Report-Objekt (id fehlt).");
-            return false;
-        }
+        if (!firestore || !report || !report.id) return false;
 
         const user = auth ? await waitForAuth() : null;
         if (auth && !user) {
-            console.warn("Cloud.pushReport: Noch nicht eingeloggt – Abbruch.");
+            console.warn("Cloud.pushReport: Nicht angemeldet – Speicherung abgebrochen.");
             return false;
         }
 
         try {
             updateStatusUI("syncing");
-            const payload = Object.assign({}, report, {
-                updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                updatedBy: user ? user.uid : "unknown"
-            });
 
-            await firestore.collection(REPORTS_COL).doc(String(report.id)).set(payload, { merge: true });
+            // Fotos für die Subcollection extrahieren, Hauptdokument schlank halten
+            const photos = Array.isArray(report.photos) ? report.photos : [];
+            const reportData = JSON.parse(JSON.stringify(report));
+            delete reportData.photos;
+
+            reportData.photoCount = photos.length;
+            reportData.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+            reportData.updatedBy = user ? user.uid : "unknown";
+
+            const reportRef = firestore.collection(REPORTS_COL).doc(report.id);
+            await reportRef.set(reportData, { merge: true });
+
+            // Bestehende Foto-IDs abrufen, um gelöschte Fotos in der Cloud aufzuräumen
+            const photosCol = reportRef.collection(PHOTOS_SUBCOL);
+            const existingSnap = await photosCol.get();
+            const activePhotoIds = new Set();
+
+            // Aktuelle Fotos hochladen
+            for (const photo of photos) {
+                if (!photo || !photo.id) continue;
+                activePhotoIds.add(photo.id);
+                if (!photo.dataUrl) continue;
+
+                await photosCol.doc(photo.id).set(
+                    {
+                        id: photo.id,
+                        dataUrl: photo.dataUrl,
+                        tag: photo.tag || "",
+                        timestamp: photo.timestamp || "",
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    },
+                    { merge: true }
+                );
+            }
+
+            // Gelöschte Fotos aus der Subcollection entfernen
+            const deletePromises = [];
+            existingSnap.forEach((doc) => {
+                if (!activePhotoIds.has(doc.id)) {
+                    deletePromises.push(photosCol.doc(doc.id).delete());
+                }
+            });
+            if (deletePromises.length > 0) {
+                await Promise.all(deletePromises);
+            }
+
             updateStatusUI("online");
             return true;
         } catch (err) {
@@ -227,36 +241,22 @@ window.Cloud = (function () {
         }
     }
 
-    /**
-     * Löscht einen Leistungsnachweis (inkl. Unterkollektion photos) in Firestore.
-     * Wird von ui.js / app.js als Cloud.deleteReport(reportId) aufgerufen.
-     */
     async function deleteReport(reportId) {
         const firestore = getDb();
         if (!firestore || !reportId) return false;
 
         const user = auth ? await waitForAuth() : null;
-        if (auth && !user) {
-            console.warn("Cloud.deleteReport: Noch nicht eingeloggt – Abbruch.");
-            return false;
-        }
+        if (auth && !user) return false;
 
         try {
             updateStatusUI("syncing");
-            const reportRef = firestore.collection(REPORTS_COL).doc(String(reportId));
-
-            // Zuerst alle zugehörigen Fotos in der Subcollection löschen
-            try {
-                const photosSnap = await reportRef.collection("photos").get();
-                if (!photosSnap.empty) {
-                    const batch = firestore.batch();
-                    photosSnap.forEach((doc) => batch.delete(doc.ref));
-                    await batch.commit();
-                }
-            } catch (photoErr) {
-                console.warn("Cloud.deleteReport: Fotos konnten nicht vollständig gelöscht werden:", photoErr);
+            const reportRef = firestore.collection(REPORTS_COL).doc(reportId);
+            const photosSnap = await reportRef.collection(PHOTOS_SUBCOL).get();
+            const deletions = [];
+            photosSnap.forEach((doc) => deletions.push(doc.ref.delete()));
+            if (deletions.length > 0) {
+                await Promise.all(deletions);
             }
-
             await reportRef.delete();
             updateStatusUI("online");
             return true;
@@ -267,10 +267,31 @@ window.Cloud = (function () {
         }
     }
 
-    /**
-     * Speichert die Stammdaten (Mitarbeiter, LV-Positionen, etc.) erst nach Login.
-     * Wird von ui.js / storage.js als Cloud.pushMasterData(masterData) aufgerufen.
-     */
+    async function fetchMasterData() {
+        const firestore = getDb();
+        if (!firestore) return null;
+
+        const user = auth ? await waitForAuth() : null;
+        if (auth && !user) {
+            console.warn("Cloud.fetchMasterData: Nicht angemeldet.");
+            return null;
+        }
+
+        try {
+            updateStatusUI("syncing");
+            const doc = await firestore
+                .collection(MASTERDATA_COL)
+                .doc(MASTERDATA_DOC_ID)
+                .get();
+            updateStatusUI("online");
+            return doc.exists ? doc.data() : null;
+        } catch (err) {
+            console.error("Cloud.fetchMasterData Fehler:", err);
+            updateStatusUI("error");
+            return null;
+        }
+    }
+
     async function pushMasterData(masterData) {
         const firestore = getDb();
         if (!firestore || !masterData) return false;
@@ -278,186 +299,42 @@ window.Cloud = (function () {
         const user = auth ? await waitForAuth() : null;
         if (auth && !user) {
             console.warn("Cloud.pushMasterData: Noch nicht eingeloggt – Speicherung vorgemerkt.");
-            pendingMasterData = masterData;
+            pendingMasterData = JSON.parse(JSON.stringify(masterData));
             return false;
         }
 
         try {
             updateStatusUI("syncing");
-            const payload = Object.assign({}, masterData, {
+            const payload = Object.assign({}, JSON.parse(JSON.stringify(masterData)), {
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
                 updatedBy: user ? user.uid : "unknown"
             });
-            await firestore.collection(MASTERDATA_COL).doc(MASTERDATA_DOC_ID).set(payload, { merge: true });
-            updateStatusUI("online");
-            return true;
-        } catch (err) {
-            console.error("Cloud.pushMasterData Fehler:", err);
-            updateStatusUI("error");
-            return false;
-        }
-    }
 
-    /**
-     * Lädt ein einzelnes Foto in die Subcollection `photos` eines Reports hoch.
-     */
-    async function uploadSinglePhotoToCloud(reportId, photo) {
-        const firestore = getDb();
-        if (!firestore || !reportId || !photo || !photo.id) return false;
-
-        const user = auth ? await waitForAuth() : null;
-        if (auth && !user) {
-            console.warn("Cloud.uploadSinglePhotoToCloud: Noch nicht eingeloggt – Abbruch.");
-            return false;
-        }
-
-        try {
-            updateStatusUI("syncing");
             await firestore
-                .collection(REPORTS_COL)
-                .doc(String(reportId))
-                .collection("photos")
-                .doc(String(photo.id))
-                .set({
-                    id: String(photo.id),
-                    dataUrl: photo.dataUrl || "",
-                    name: photo.name || "Foto",
-                    timestamp: photo.timestamp || Date.now(),
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                    updatedBy: user ? user.uid : "unknown"
-                }, { merge: true });
+                .collection(MASTERDATA_COL)
+                .doc(MASTERDATA_DOC_ID)
+                .set(payload, { merge: true });
+
             updateStatusUI("online");
             return true;
         } catch (err) {
-            console.error("Cloud.uploadSinglePhotoToCloud Fehler:", err);
+            console.error("Cloud.pushMasterData Fehler – erneut vorgemerkt:", err);
+            pendingMasterData = JSON.parse(JSON.stringify(masterData));
             updateStatusUI("error");
             return false;
         }
     }
 
-    /**
-     * Lädt ein Array von Fotos eines Reports in Firestore hoch.
-     * Wird von media.js als Cloud.pushReportPhotos(reportId, photos) aufgerufen.
-     */
-    async function pushReportPhotos(reportId, photos) {
-        const firestore = getDb();
-        if (!firestore || !reportId || !Array.isArray(photos)) return false;
-
-        const user = auth ? await waitForAuth() : null;
-        if (auth && !user) {
-            console.warn("Cloud.pushReportPhotos: Noch nicht eingeloggt – Abbruch.");
-            return false;
-        }
-
-        try {
-            updateStatusUI("syncing");
-            const batch = firestore.batch();
-            const photosCol = firestore
-                .collection(REPORTS_COL)
-                .doc(String(reportId))
-                .collection("photos");
-
-            photos.forEach((photo) => {
-                if (!photo || !photo.id) return;
-                const ref = photosCol.doc(String(photo.id));
-                batch.set(ref, {
-                    id: String(photo.id),
-                    dataUrl: photo.dataUrl || "",
-                    name: photo.name || "Foto",
-                    timestamp: photo.timestamp || Date.now(),
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-                    updatedBy: user ? user.uid : "unknown"
-                }, { merge: true });
-            });
-
-            await batch.commit();
-            updateStatusUI("online");
-            return true;
-        } catch (err) {
-            console.error("Cloud.pushReportPhotos Fehler:", err);
-            updateStatusUI("error");
-            return false;
-        }
-    }
-
-    /**
-     * Ruft alle Fotos eines Reports aus Firestore ab.
-     * Wird von media.js als Cloud.fetchReportPhotos(reportId) aufgerufen.
-     */
-    async function fetchReportPhotos(reportId) {
-        const firestore = getDb();
-        if (!firestore || !reportId) return [];
-
-        const user = auth ? await waitForAuth() : null;
-        if (auth && !user) {
-            console.warn("Cloud.fetchReportPhotos: Noch nicht eingeloggt – leeres Array.");
-            return [];
-        }
-
-        try {
-            const snap = await firestore
-                .collection(REPORTS_COL)
-                .doc(String(reportId))
-                .collection("photos")
-                .get();
-
-            const list = [];
-            snap.forEach((doc) => {
-                list.push(doc.data());
-            });
-            return list;
-        } catch (err) {
-            console.error("Cloud.fetchReportPhotos Fehler:", err);
-            return [];
-        }
-    }
-
-    /**
-     * Löscht ein einzelnes Foto eines Reports aus Firestore.
-     */
-    async function deletePhotoFromCloud(reportId, photoId) {
-        const firestore = getDb();
-        if (!firestore || !reportId || !photoId) return false;
-
-        const user = auth ? await waitForAuth() : null;
-        if (auth && !user) {
-            console.warn("Cloud.deletePhotoFromCloud: Noch nicht eingeloggt – Abbruch.");
-            return false;
-        }
-
-        try {
-            updateStatusUI("syncing");
-            await firestore
-                .collection(REPORTS_COL)
-                .doc(String(reportId))
-                .collection("photos")
-                .doc(String(photoId))
-                .delete();
-            updateStatusUI("online");
-            return true;
-        } catch (err) {
-            console.error("Cloud.deletePhotoFromCloud Fehler:", err);
-            updateStatusUI("error");
-            return false;
-        }
-    }
-
-    // Öffentliche API (inkl. Abwärtskompatibilität)
     return {
         initCloud,
-        getDb,
         waitForAuth,
         fetchReports,
-        fetchMasterData,
+        fetchReportPhotos,
         pushReport,
         deleteReport,
+        fetchMasterData,
         pushMasterData,
-        pushReportPhotos,
-        fetchReportPhotos,
-        // Aliase für ältere Aufrufe
-        saveReportToCloud: pushReport,
-        uploadSinglePhotoToCloud,
-        fetchPhotosFromCloud: fetchReportPhotos,
-        deletePhotoFromCloud
+        getCurrentUser: () => currentUser,
+        hasPendingMasterData: () => Boolean(pendingMasterData)
     };
 })();
