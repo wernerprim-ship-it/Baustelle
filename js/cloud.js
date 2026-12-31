@@ -3,11 +3,12 @@
  * Digitaler Leistungsnachweis – Schreinerei Edwin Felten
  *
  * Enthält:
- * - Automatische Initialisierung beim Laden von cloud.js (erkennt firebaseConfig & FIREBASE_CONFIG)
+ * - Explizite Registrierung an window.Cloud (damit ui.js, storage.js & app.js sie finden)
+ * - Automatische Initialisierung (erkennt firebaseConfig & FIREBASE_CONFIG)
  * - Automatischer anonymer Login (signInAnonymously), falls kein Nutzer angemeldet ist
- * - Sauberes Auth-Handling mit waitForAuth() und onAuthStateChanged()
+ * - Saubere Unterstützung für report.fotos (deutsch) UND report.photos (englisch)
+ * - Neue Methode pushReportPhotos(reportId, fotos) für sofortigen Foto-Upload aus ui.js
  * - Robuste Retry-Warteschlange (pendingMasterData) mit Deep-Clone
- * - Atomares Speichern & Aufräumen der Foto-Subcollection in pushReport()
  */
 
 const Cloud = (function () {
@@ -113,7 +114,6 @@ const Cloud = (function () {
                     if (pendingMasterData) {
                         const dataToPush = pendingMasterData;
                         const ok = await pushMasterData(dataToPush);
-                        // Nur leeren, wenn in der Zwischenzeit keine neueren Daten vorgemerkt wurden
                         if (ok && pendingMasterData === dataToPush) {
                             pendingMasterData = null;
                             console.log("Cloud: Vorgemerkte Stammdaten erfolgreich nachgesendet.");
@@ -182,38 +182,28 @@ const Cloud = (function () {
         }
     }
 
-    async function pushReport(report) {
+    /**
+     * Lädt alle Fotos eines Berichts in die Subcollection reports/{reportId}/photos
+     * und räumt dort gelöschte Fotos wieder auf.
+     */
+    async function pushReportPhotos(reportId, fotos) {
         const firestore = getDb();
-        if (!firestore || !report || !report.id) return false;
+        if (!firestore || !reportId || !Array.isArray(fotos)) return [];
 
         const user = auth ? await waitForAuth() : null;
         if (auth && !user) {
-            console.warn("Cloud.pushReport: Nicht angemeldet – Speicherung abgebrochen.");
-            return false;
+            console.warn("Cloud.pushReportPhotos: Nicht angemeldet.");
+            return [];
         }
 
         try {
-            updateStatusUI("syncing");
-
-            // Fotos für die Subcollection extrahieren, Hauptdokument schlank halten
-            const photos = Array.isArray(report.photos) ? report.photos : [];
-            const reportData = JSON.parse(JSON.stringify(report));
-            delete reportData.photos;
-
-            reportData.photoCount = photos.length;
-            reportData.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
-            reportData.updatedBy = user ? user.uid : "unknown";
-
-            const reportRef = firestore.collection(REPORTS_COL).doc(report.id);
-            await reportRef.set(reportData, { merge: true });
-
-            // Bestehende Foto-IDs abrufen, um gelöschte Fotos in der Cloud aufzuräumen
+            const reportRef = firestore.collection(REPORTS_COL).doc(reportId);
             const photosCol = reportRef.collection(PHOTOS_SUBCOL);
             const existingSnap = await photosCol.get();
             const activePhotoIds = new Set();
+            const syncedIds = [];
 
-            // Aktuelle Fotos hochladen
-            for (const photo of photos) {
+            for (const photo of fotos) {
                 if (!photo || !photo.id) continue;
                 activePhotoIds.add(photo.id);
                 if (!photo.dataUrl) continue;
@@ -223,11 +213,14 @@ const Cloud = (function () {
                         id: photo.id,
                         dataUrl: photo.dataUrl,
                         tag: photo.tag || "",
+                        caption: photo.caption || "",
                         timestamp: photo.timestamp || "",
+                        gpsText: photo.gpsText || "",
                         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                     },
                     { merge: true }
                 );
+                syncedIds.push(photo.id);
             }
 
             // Gelöschte Fotos aus der Subcollection entfernen
@@ -241,7 +234,48 @@ const Cloud = (function () {
                 await Promise.all(deletePromises);
             }
 
+            return syncedIds;
+        } catch (err) {
+            console.error("Cloud.pushReportPhotos Fehler:", err);
+            return [];
+        }
+    }
+
+    async function pushReport(report) {
+        const firestore = getDb();
+        if (!firestore || !report || !report.id) return false;
+
+        const user = auth ? await waitForAuth() : null;
+        if (auth && !user) {
+            console.warn("Cloud.pushReport: Nicht angemeldet – Speicherung abgebrochen.");
+            return false;
+        }
+
+        try {
+            updateStatusUI("syncing");
+
+            // Fotos sowohl aus report.fotos (deutsch, ui.js) als auch report.photos auslesen
+            const photos = Array.isArray(report.fotos)
+                ? report.fotos
+                : (Array.isArray(report.photos) ? report.photos : []);
+
+            const reportData = JSON.parse(JSON.stringify(report));
+            delete reportData.fotos;
+            delete reportData.photos;
+
+            reportData.photoCount = photos.length;
+            reportData.cloudPhotoCount = photos.length;
+            reportData.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+            reportData.updatedBy = user ? user.uid : "unknown";
+
+            const reportRef = firestore.collection(REPORTS_COL).doc(report.id);
+            await reportRef.set(reportData, { merge: true });
+
+            // Fotos in die Subcollection hochladen & gelöschte aufräumen
+            await pushReportPhotos(report.id, photos);
+
             updateStatusUI("online");
+            console.log("Cloud.pushReport OK:", report.id, "| Fotos:", photos.length);
             return true;
         } catch (err) {
             console.error("Cloud.pushReport Fehler:", err);
@@ -325,6 +359,7 @@ const Cloud = (function () {
                 .set(payload, { merge: true });
 
             updateStatusUI("online");
+            console.log("Cloud.pushMasterData OK");
             return true;
         } catch (err) {
             console.error("Cloud.pushMasterData Fehler – erneut vorgemerkt:", err);
@@ -339,6 +374,7 @@ const Cloud = (function () {
         waitForAuth,
         fetchReports,
         fetchReportPhotos,
+        pushReportPhotos,
         pushReport,
         deleteReport,
         fetchMasterData,
@@ -347,6 +383,11 @@ const Cloud = (function () {
         hasPendingMasterData: () => Boolean(pendingMasterData)
     };
 })();
+
+// WICHTIG: Explizit an window hängen, damit ui.js, storage.js & app.js window.Cloud finden
+if (typeof window !== "undefined") {
+    window.Cloud = Cloud;
+}
 
 // Automatische Initialisierung beim Laden von cloud.js
 if (typeof Cloud !== "undefined" && typeof Cloud.initCloud === "function") {
