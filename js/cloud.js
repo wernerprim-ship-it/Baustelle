@@ -337,4 +337,11 @@ const Cloud = (function () {
         getCurrentUser: () => currentUser,
         hasPendingMasterData: () => Boolean(pendingMasterData)
     };
+// Automatische Initialisierung beim Laden von cloud.js
+if (typeof Cloud !== "undefined" && typeof Cloud.initCloud === "function") {
+    Cloud.initCloud();
+}	
+	
+	
+	
 })();
