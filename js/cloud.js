@@ -3,6 +3,8 @@
  * Digitaler Leistungsnachweis – Schreinerei Edwin Felten
  *
  * Enthält:
+ * - Automatische Initialisierung beim Laden von cloud.js
+ * - Automatischer anonymer Login (signInAnonymously), falls kein Nutzer angemeldet ist
  * - Sauberes Auth-Handling mit waitForAuth() und onAuthStateChanged()
  * - Robuste Retry-Warteschlange (pendingMasterData) mit Deep-Clone
  * - Atomares Speichern & Aufräumen der Foto-Subcollection in pushReport()
@@ -114,8 +116,11 @@ const Cloud = (function () {
                         }
                     }
                 } else {
-                    console.log("Cloud: Kein Nutzer angemeldet.");
+                    console.log("Cloud: Kein Nutzer angemeldet – versuche anonymen Login...");
                     updateStatusUI("offline");
+                    auth.signInAnonymously().catch((err) => {
+                        console.error("Cloud: Anonymer Login fehlgeschlagen:", err);
+                    });
                 }
             });
         }
@@ -337,11 +342,9 @@ const Cloud = (function () {
         getCurrentUser: () => currentUser,
         hasPendingMasterData: () => Boolean(pendingMasterData)
     };
+})();
+
 // Automatische Initialisierung beim Laden von cloud.js
 if (typeof Cloud !== "undefined" && typeof Cloud.initCloud === "function") {
     Cloud.initCloud();
-}	
-	
-	
-	
-})();
+}
