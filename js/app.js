@@ -3,7 +3,8 @@
    Schreinerei Edwin Felten
    Inkl. automatischer Cloud-Synchronisation (syncFromCloud), Bereinigung
    von Firestore-Timestamps für IndexedDB, direkter Anbindung an storage.js
-   (savedReports, masterData, idbStore, loadAllStorage) und sofortigem UI-Refresh.
+   (savedReports, masterData, idbStore, loadAllStorage), Event-Delegation
+   für das Archiv (#history-list) und sofortigem UI-Refresh.
    ========================================================================== */
 
 (function () {
@@ -37,10 +38,118 @@
         if (typeof window.renderDatalists === "function") window.renderDatalists();
         if (typeof window.renderMasterDataUI === "function") window.renderMasterDataUI();
         if (typeof window.renderCompanyBranding === "function") window.renderCompanyBranding();
-        if (typeof window.renderHistoryList === "function") window.renderHistoryList();
+        if (typeof window.renderHistoryList === "function") {
+            window.renderHistoryList(document.getElementById("history-search")?.value || "");
+        }
         if (typeof window.updateArchiveBadge === "function") window.updateArchiveBadge();
         if (typeof window.renderBackupStats === "function") window.renderBackupStats();
         if (typeof window.updateStorageQuotaUI === "function") window.updateStorageQuotaUI();
+    }
+
+    /**
+     * Registriert die Klick-Handler für die Archiv-Liste (#history-list) per Event-Delegation.
+     * So funktionieren Laden, Export, Duplizieren und Löschen auch nach einem Cloud-Sync.
+     */
+    function attachHistoryListListener() {
+        const historyListEl = document.getElementById("history-list");
+        if (!historyListEl || historyListEl.dataset.listenerAttached === "true") return;
+
+        historyListEl.dataset.listenerAttached = "true";
+        historyListEl.addEventListener("click", async (e) => {
+            const btn = e.target.closest("[data-hist-action]");
+            if (!btn) return;
+
+            const action = btn.dataset.histAction;
+            const reportId = btn.dataset.id;
+            if (!reportId || typeof savedReports === "undefined") return;
+
+            const targetReport = savedReports.find((r) => r.id === reportId);
+            if (!targetReport) return;
+
+            const norm = (r) => (typeof window.normalizeReport === "function" ? window.normalizeReport(r) : r);
+
+            if (action === "load" || action === "export") {
+                // 1. Bericht als aktuellen Entwurf laden
+                currentReport = norm(JSON.parse(JSON.stringify(targetReport)));
+                if (typeof window.activePositionIndex !== "undefined") activePositionIndex = 0;
+
+                // 2. Falls lokal keine Fotos vorhanden sind, aber Cloud-Fotos existieren -> nachladen
+                if (
+                    (!Array.isArray(currentReport.fotos) || currentReport.fotos.length === 0) &&
+                    Number(currentReport.cloudPhotoCount || 0) > 0 &&
+                    window.Cloud?.fetchReportPhotos
+                ) {
+                    try {
+                        const cloudPhotos = await window.Cloud.fetchReportPhotos(currentReport.id);
+                        if (Array.isArray(cloudPhotos) && cloudPhotos.length > 0) {
+                            currentReport.fotos = cloudPhotos;
+                        }
+                    } catch (err) {
+                        console.warn("Fotos konnten nicht nachgeladen werden:", err);
+                    }
+                }
+
+                // 3. Als Entwurf speichern und Oberfläche komplett neu rendern
+                if (typeof window.saveDraft === "function") await window.saveDraft();
+                if (typeof window.renderHeaderFields === "function") window.renderHeaderFields();
+                if (typeof window.renderBillingFields === "function") window.renderBillingFields();
+                if (typeof window.renderPositions === "function") window.renderPositions();
+                if (typeof window.renderPhotos === "function") window.renderPhotos();
+                if (typeof window.renderSignatures === "function") window.renderSignatures();
+                if (typeof window.updateArchiveBadge === "function") window.updateArchiveBadge();
+                if (typeof window.closeHistoryDrawer === "function") window.closeHistoryDrawer();
+
+                if (typeof window.showToast === "function") {
+                    window.showToast(`Nachweis (${currentReport.id}) geladen.`, "success");
+                }
+
+                if (action === "export" && typeof window.openOutputHub === "function") {
+                    window.openOutputHub();
+                }
+            } else if (action === "duplicate") {
+                const clone = norm(JSON.parse(JSON.stringify(targetReport)));
+                if (typeof window.generateNextDocumentId === "function") {
+                    clone.id = window.generateNextDocumentId(true);
+                } else {
+                    clone.id = `${targetReport.id}-KOPIE`;
+                }
+                clone.updatedAt = new Date().toISOString();
+                if (clone.signatures) {
+                    clone.signatures.customer = "";
+                    clone.signatures.contractor = "";
+                }
+                savedReports.unshift(clone);
+                if (window.idbStore && typeof STORAGE_KEY_REPORTS !== "undefined") {
+                    await window.idbStore.set(STORAGE_KEY_REPORTS, savedReports);
+                }
+                refreshUI();
+                if (typeof window.showToast === "function") {
+                    window.showToast(`Nachweis als „${clone.id}“ dupliziert.`, "success");
+                }
+            } else if (action === "delete") {
+                const ok = typeof window.showConfirmDialog === "function"
+                    ? await window.showConfirmDialog({
+                        title: `Nachweis „${reportId}“ löschen?`,
+                        message: "Dieser Nachweis wird lokal und aus der Cloud entfernt.",
+                        confirmText: "Löschen",
+                        confirmColor: "rose"
+                    })
+                    : confirm(`Nachweis „${reportId}“ wirklich löschen?`);
+                if (!ok) return;
+
+                savedReports = savedReports.filter((r) => r.id !== reportId);
+                if (window.idbStore && typeof STORAGE_KEY_REPORTS !== "undefined") {
+                    await window.idbStore.set(STORAGE_KEY_REPORTS, savedReports);
+                }
+                if (window.Cloud?.deleteReport) {
+                    window.Cloud.deleteReport(reportId);
+                }
+                refreshUI();
+                if (typeof window.showToast === "function") {
+                    window.showToast(`Nachweis (${reportId}) gelöscht.`, "info");
+                }
+            }
+        });
     }
 
     /**
@@ -155,18 +264,21 @@
             }
         }
 
-        // 2. Zuerst vorhandene lokale Daten sofort anzeigen
+        // 2. Archiv-Klick-Handler per Event-Delegation registrieren
+        attachHistoryListListener();
+
+        // 3. Zuerst vorhandene lokale Daten sofort anzeigen
         refreshUI();
 
-        // 3. Cloud / Firebase initialisieren
+        // 4. Cloud / Firebase initialisieren
         if (window.Cloud && typeof Cloud.initCloud === "function") {
             Cloud.initCloud();
         }
 
-        // 4. Cloud-Daten nach erfolgreichem Login abrufen und UI aktualisieren
+        // 5. Cloud-Daten nach erfolgreichem Login abrufen und UI aktualisieren
         await syncFromCloud();
 
-        // 5. Auth-Status-Wechsel überwachen (z. B. nach frischem Login im Inkognitomodus)
+        // 6. Auth-Status-Wechsel überwachen (z. B. nach frischem Login im Inkognitomodus)
         if (typeof firebase !== "undefined" && typeof firebase.auth === "function") {
             firebase.auth().onAuthStateChanged((user) => {
                 if (user) {
