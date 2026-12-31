@@ -198,3 +198,5 @@ window.firebaseConfig = {
   appId: "1:703975851475:web:165bc09a96a2c29a7d9b26",
   measurementId: "G-LW6J3LLCZB"
 };
+ // In config.js
+const COMPANY_LOGO = "felten_logo.jpg"; // oder "assets/logo.png"
