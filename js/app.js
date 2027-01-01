@@ -255,6 +255,43 @@
     }
 
     /**
+     * Verbindet die Buttons für Archiv, Stammdaten und Ausgabe-Center
+     * direkt mit den vorhandenen globalen Öffnungs-/Schließ-Funktionen.
+     */
+    function attachDialogButtonListeners() {
+        const bindClick = (id, fn) => {
+            const el = document.getElementById(id);
+            if (!el || el.dataset.dialogBound === "true" || typeof fn !== "function") return;
+            el.dataset.dialogBound = "true";
+            el.addEventListener("click", (e) => {
+                e.preventDefault();
+                fn();
+            });
+        };
+
+        // Archiv (Desktop & Mobil)
+        bindClick("btn-open-history", window.openHistoryDrawer);
+        bindClick("btn-mobile-top-history", window.openHistoryDrawer);
+        bindClick("close-history-btn", window.closeHistoryDrawer);
+        bindClick("close-history-footer-btn", window.closeHistoryDrawer);
+        bindClick("history-backdrop", window.closeHistoryDrawer);
+
+        // Stammdaten (Desktop & Mobil)
+        bindClick("btn-open-masterdata", window.openMasterDataDrawer);
+        bindClick("btn-quick-open-customers", window.openMasterDataDrawer);
+        bindClick("btn-mobile-pick-customer", window.openMasterDataDrawer);
+        bindClick("close-masterdata-btn", window.closeMasterDataDrawer);
+        bindClick("close-masterdata-footer-btn", window.closeMasterDataDrawer);
+        bindClick("masterdata-backdrop", window.closeMasterDataDrawer);
+
+        // Ausgabe-Center (Desktop & Mobil)
+        bindClick("btn-desktop-open-output-hub", window.openOutputHubModal);
+        bindClick("btn-mobile-output-hub", window.openOutputHubModal);
+        bindClick("close-output-hub-btn", window.closeOutputHubModal);
+        bindClick("cancel-output-hub-btn", window.closeOutputHubModal);
+    }
+
+    /**
      * Initialisiert die gesamte Anwendung beim Laden der Seite.
      */
     async function initApp() {
@@ -276,6 +313,7 @@
         if (typeof window.initMediaEvents === "function") window.initMediaEvents();
         if (typeof window.initExportEvents === "function") window.initExportEvents();
         attachHistoryListListener();
+        attachDialogButtonListeners();
 
         // 3. Zuerst vorhandene lokale Daten sofort anzeigen
         refreshUI();
