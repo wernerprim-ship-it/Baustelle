@@ -198,15 +198,15 @@
             if (typeof uiPrefs !== "undefined") uiPrefs.quickChipsCollapsed = !uiPrefs.quickChipsCollapsed;
             window.applyQuickChipsCollapseState?.();
         });
-        bind("btn-toggle-header-collapse", "click", () => {
+        bind("btn-toggle-header", "click", () => {
             if (typeof uiPrefs !== "undefined") uiPrefs.headerCollapsed = !uiPrefs.headerCollapsed;
             window.applyHeaderCollapseState?.();
         });
-        bind("btn-toggle-photos-collapse", "click", () => {
+        bind("btn-toggle-photos", "click", () => {
             if (typeof uiPrefs !== "undefined") uiPrefs.photosCollapsed = !uiPrefs.photosCollapsed;
             window.applyPhotosCollapseState?.();
         });
-        bind("btn-toggle-signatures-collapse", "click", () => {
+        bind("btn-toggle-signatures", "click", () => {
             if (typeof uiPrefs !== "undefined") uiPrefs.signaturesCollapsed = !uiPrefs.signaturesCollapsed;
             window.applySignaturesCollapseState?.();
         });
@@ -412,6 +412,60 @@
 
         bind("md-cust-search", "input", (e) => window.renderCustomerMasterList?.(e.target.value));
         bind("md-proj-search", "input", (e) => window.renderProjectMasterList?.(e.target.value));
+
+        // Fehlende Dialog-, Mobil-, Export-, Backup- & Stammdaten-Buttons
+        bind("btn-mobile-top-new", "click", (e) => { e.preventDefault(); window.startNewReport?.(); });
+        bind("btn-scroll-top", "click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+        bind("btn-share-report", "click", (e) => { e.preventDefault(); window.openOutputHubModal?.(); });
+        bind("btn-export-csv", "click", (e) => { e.preventDefault(); window.exportToCSV?.(); });
+        bind("btn-share-download-photos", "click", (e) => { e.preventDefault(); window.downloadAllPhotos?.(); });
+        bind("hub-btn-native-share", "click", (e) => { e.preventDefault(); window.shareReportNative?.(); });
+        bind("btn-share-whatsapp", "click", (e) => { e.preventDefault(); window.shareViaWhatsApp?.(); });
+        bind("btn-share-mail", "click", (e) => { e.preventDefault(); window.shareViaEmail?.(); });
+        bind("btn-share-copy", "click", (e) => { e.preventDefault(); window.copyShareText?.(); });
+        bind("hub-toggle-preview-btn", "click", () => {
+            const p = document.getElementById("hub-share-preview-box");
+            if (p) p.classList.toggle("hidden");
+        });
+
+        // Unterschrift-Großansicht (Fullscreen-Modal)
+        const closeSigFs = () => {
+            const m = document.getElementById("sig-fullscreen-modal") || document.getElementById("signature-fullscreen-modal");
+            if (m) { m.classList.add("hidden"); m.classList.remove("flex"); }
+        };
+        bind("btn-sig-fs-close", "click", closeSigFs);
+        bind("btn-sig-fs-cancel", "click", closeSigFs);
+        bind("btn-sig-fs-clear", "click", () => window.clearFullscreenSignature?.());
+        bind("btn-sig-fs-apply", "click", () => window.applyFullscreenSignature?.());
+
+        // Stammdaten-Formular & Backup-Buttons
+        bind("btn-md-cust-cancel-edit", "click", () => window.resetCustomerForm?.());
+        bind("btn-md-proj-cancel-edit", "click", () => window.resetProjectForm?.());
+        bind("btn-reset-comp-logo", "click", () => {
+            if (typeof masterData !== "undefined" && masterData.company) {
+                masterData.company.logoDataUrl = "";
+                window.saveMasterData?.();
+                window.renderCompanyBranding?.();
+                window.renderCompanyForm?.();
+            }
+        });
+        bind("btn-restore-felten-defaults", "click", () => window.restoreFeltenDefaults?.());
+        bind("btn-apply-num-to-current", "click", () => window.applyNumberingToCurrentReport?.());
+        bind("btn-save-numbering", "click", () => window.saveNumberingSettings?.());
+        bind("btn-export-single-report", "click", () => window.exportSingleReportBackup?.());
+        bind("btn-export-masterdata-only", "click", () => window.exportMasterDataBackup?.());
+        bind("btn-export-full-backup", "click", () => window.exportFullBackup?.());
+        bind("btn-apply-travel-flat", "click", () => {
+            if (typeof currentReport !== "undefined" && typeof masterData !== "undefined") {
+                if (!currentReport.billing) currentReport.billing = {};
+                currentReport.billing.travelCost = Number(masterData.billing?.travelFlat ?? 25);
+                window.renderBillingFields?.();
+                window.updateTotals?.();
+                window.saveDraft?.();
+                window.showToast?.("Anfahrtspauschale übernommen.", "success");
+            }
+        });
+
     }
 
     /**
