@@ -567,6 +567,38 @@
             }
         };
         byText("button", "Auftrag", () => scrollToSec(["section-header", "header-collapsible-body"]));
+
+        // Letzte 5 Lücken aus dem HTML-Abgleich
+        bind("btn-header-logo-click", "click", (e) => {
+            e.preventDefault();
+            window.openMasterDataDrawer?.("company");
+        });
+        bind("cloud-sync-badge", "click", (e) => {
+            e.preventDefault();
+            syncFromCloud();
+        });
+        byText("button", "Positionen", () => scrollToSec(["section-positions", "view-cards-wrapper", "view-table-wrapper"]));
+        byText("button", "Hilfe", () => {
+            const modal = document.getElementById("help-modal") || document.getElementById("hilfe-modal");
+            if (modal) {
+                modal.classList.remove("hidden");
+                modal.classList.add("flex");
+            } else if (typeof window.openHelpModal === "function") {
+                window.openHelpModal();
+            } else {
+                window.showToast?.("Hilfe & Anleitung findest du in den jeweiligen Sektionen über die Info-Symbole.", "info");
+            }
+        });
+        byText("button", "Diktieren", (btn) => {
+            if (btn.closest("#positions-table-body, #view-cards-wrapper")) return;
+            const targetInput = document.getElementById("input-adresse") || document.getElementById("input-projekt");
+            if (typeof window.startSpeechForElement === "function" && targetInput) {
+                window.startSpeechForElement(targetInput, btn);
+            } else if (typeof window.startSpeechForField === "function") {
+                window.startSpeechForField(0, "taetigkeit", btn);
+            }
+        });
+
         byText("button", "Pos.", () => scrollToSec(["section-positions", "view-cards-wrapper", "view-table-wrapper"]));
         byText("button", "Unterschr", () => scrollToSec(["section-signatures", "signatures-collapsible-body"]));
         byText("button", "Fotos", () => scrollToSec(["section-photos", "photos-collapsible-body"]));
