@@ -4,6 +4,15 @@
 // BENUTZEROBERFLÄCHE, FORMATIERUNG, POSITIONEN, SPRACHEINGABE & AUTOCOMPLETE
 // Aktueller Stand: window.Cloud, Azubi 1L–3L, inkl. Archiv-Klick-Handler
 // =========================================================================
+
+const DEFAULT_CARPENTRY_SVG = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="64" height="64">
+  <rect width="100" height="100" rx="12" fill="#2d3748"/>
+  <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="36" font-weight="bold">EF</text>
+</svg>`.trim();
+
+
+
 function autoResizeField(el) {
     if (!el || el.tagName !== 'TEXTAREA') return;
     el.style.height = 'auto';
