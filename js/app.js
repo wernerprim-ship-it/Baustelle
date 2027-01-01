@@ -300,6 +300,77 @@
             e.target.value = "";
         });
 
+
+        // JSON-Sicherung einspielen (input-backup-file)
+        bind("input-backup-file", "change", async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                if (typeof window.importBackupFromFile === "function") {
+                    await window.importBackupFromFile(file);
+                } else if (typeof window.handleBackupFileImport === "function") {
+                    await window.handleBackupFileImport(file);
+                } else if (typeof window.importBackup === "function") {
+                    await window.importBackup(file);
+                } else {
+                    const text = await file.text();
+                    const data = JSON.parse(text);
+                    if (data.masterData && typeof masterData !== "undefined") {
+                        masterData = { ...masterData, ...data.masterData };
+                        window.saveMasterData?.();
+                    }
+                    const incomingReports = Array.isArray(data.reports) ? data.reports : (Array.isArray(data.savedReports) ? data.savedReports : (data.id ? [data] : null));
+                    if (incomingReports && typeof savedReports !== "undefined") {
+                        const norm = (r) => (typeof window.normalizeReport === "function" ? window.normalizeReport(r) : r);
+                        if (data.id && !data.reports && !data.savedReports) {
+                            // Einzelner Nachweis
+                            const cleaned = norm(sanitizeForIndexedDB(data));
+                            const idx = savedReports.findIndex((r) => r.id === cleaned.id);
+                            if (idx >= 0) savedReports[idx] = cleaned;
+                            else savedReports.unshift(cleaned);
+                            if (typeof currentReport !== "undefined") currentReport = cleaned;
+                        } else {
+                            // Komplettsicherung
+                            savedReports = incomingReports.filter((r) => r && r.id).map(sanitizeForIndexedDB).map(norm);
+                        }
+                        if (window.idbStore && typeof STORAGE_KEY_REPORTS !== "undefined") {
+                            await window.idbStore.set(STORAGE_KEY_REPORTS, savedReports);
+                        }
+                        window.saveDraft?.();
+                    }
+                    refreshUI();
+                    window.showToast?.("JSON-Sicherung erfolgreich eingespielt.", "success");
+                }
+            } catch (err) {
+                console.error("Backup-Import Fehler:", err);
+                window.showToast?.("Fehler beim Einspielen der JSON-Sicherung: " + err.message, "error");
+            } finally {
+                e.target.value = "";
+            }
+        });
+
+        // Eigenes Firmenlogo hochladen (input-comp-logo)
+        bind("input-comp-logo", "change", (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (typeof window.handleCompanyLogoUpload === "function") {
+                window.handleCompanyLogoUpload(file);
+            } else {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    if (typeof masterData !== "undefined" && masterData.company) {
+                        masterData.company.logoDataUrl = reader.result;
+                        window.saveMasterData?.();
+                        window.renderCompanyBranding?.();
+                        window.renderCompanyForm?.();
+                        window.showToast?.("Logo aktualisiert.", "success");
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+            e.target.value = "";
+        });
+
         // Alle Fotos herunterladen
         bind("btn-download-all-photos", "click", (e) => {
             e.preventDefault();
