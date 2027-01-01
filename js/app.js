@@ -1,4 +1,3 @@
-
 /* ==========================================================================
    app.js – Hauptsteuerung für Digitaler Leistungsnachweis
    Schreinerei Edwin Felten
@@ -39,6 +38,11 @@
         if (typeof window.renderDatalists === "function") window.renderDatalists();
         if (typeof window.renderMasterDataUI === "function") window.renderMasterDataUI();
         if (typeof window.renderCompanyBranding === "function") window.renderCompanyBranding();
+        if (typeof window.renderHeaderFields === "function") window.renderHeaderFields();
+        if (typeof window.renderBillingFields === "function") window.renderBillingFields();
+        if (typeof window.renderPositions === "function") window.renderPositions();
+        if (typeof window.renderPhotos === "function") window.renderPhotos();
+        if (typeof window.renderSignatures === "function") window.renderSignatures();
         if (typeof window.renderHistoryList === "function") {
             window.renderHistoryList(document.getElementById("history-search")?.value || "");
         }
@@ -265,17 +269,19 @@
             }
         }
 
-        // 2. Archiv-Klick-Handler wird zentral in ui.js registriert
+        // 2. Event-Listener registrieren (falls in ui.js / export.js / media.js vorhanden)
+        if (typeof window.bindEvents === "function") window.bindEvents();
+        if (typeof window.initUI === "function") window.initUI();
+        if (typeof window.initSignaturePads === "function") window.initSignaturePads();
+        if (typeof window.initMediaEvents === "function") window.initMediaEvents();
+        if (typeof window.initExportEvents === "function") window.initExportEvents();
+        attachHistoryListListener();
 
         // 3. Zuerst vorhandene lokale Daten sofort anzeigen
         refreshUI();
 
-        // 4. Cloud / Firebase wird bereits in cloud.js initialisiert
-
-        // 5. Cloud-Daten nach erfolgreichem Login abrufen und UI aktualisieren
+        // 4. Cloud-Daten nach erfolgreichem Login abrufen und UI aktualisieren
         await syncFromCloud();
-
-        // 6. Auth-Status-Wechsel wird bereits in cloud.js überwacht
     }
 
     // Öffentliche API bereitstellen
