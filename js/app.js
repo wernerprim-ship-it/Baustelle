@@ -2,7 +2,8 @@
    app.js – Hauptsteuerung für Digitaler Leistungsnachweis
    Schreinerei Edwin Felten
    Inkl. vollständiger Event-Listener für Dialoge, Positionen, Kostenberechnung,
-   Galerie/Kamera, Unterschriften, Stammdaten, Exporte, Cloud-Sync & IndexedDB-Bereinigung.
+   Zeitdarstellungs-Optionen (Word & Ausdruck), Galerie/Kamera, Unterschriften,
+   Stammdaten, Exporte, Cloud-Sync & IndexedDB-Bereinigung.
    ========================================================================== */
 
 (function () {
@@ -697,25 +698,40 @@
         document.querySelectorAll('#output-hub-modal button, [data-time-mode]').forEach((btn) => {
             if (btn.dataset.timeOptBound === "true") return;
             const txt = (btn.innerText || "").trim();
-            if (txt.includes("Start, Ende & Dauer") || txt.includes("Nur Dauer") || txt.includes("Ohne Zeiten")) {
-                btn.dataset.timeOptBound = "true";
-                btn.addEventListener("click", (e) => {
-                    e.preventDefault();
-                    const mode = txt.includes("Nur Dauer") ? "duration" : (txt.includes("Ohne Zeiten") ? "none" : "full");
-                    if (typeof window.setExportTimeMode === "function") {
-                        window.setExportTimeMode(mode);
-                    } else if (typeof uiPrefs !== "undefined") {
-                        uiPrefs.exportTimeMode = mode;
+            const isTimeBtn = btn.hasAttribute("data-time-mode") ||
+                txt.includes("Start, Ende & Dauer") ||
+                txt.includes("Nur Dauer") ||
+                txt.includes("Ohne Zeiten");
+            if (!isTimeBtn) return;
+
+            btn.dataset.timeOptBound = "true";
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                const mode = btn.dataset.timeMode ||
+                    (txt.includes("Nur Dauer") ? "duration" : (txt.includes("Ohne Zeiten") ? "none" : "full"));
+
+                if (typeof window.setExportTimeMode === "function") {
+                    window.setExportTimeMode(mode);
+                } else if (typeof uiPrefs !== "undefined") {
+                    uiPrefs.exportTimeMode = mode;
+                    window.saveUiPrefs?.();
+                }
+
+                // Aktiven Button im Ausgabe-Center optisch markieren
+                document.querySelectorAll('#output-hub-modal button, [data-time-mode]').forEach((b) => {
+                    const bt = (b.innerText || "").trim();
+                    if (b.hasAttribute("data-time-mode") || bt.includes("Start, Ende & Dauer") || bt.includes("Nur Dauer") || bt.includes("Ohne Zeiten")) {
+                        b.classList.remove("ring-2", "ring-orange-500", "bg-orange-50", "active");
+                        b.setAttribute("aria-pressed", "false");
                     }
-                    document.querySelectorAll('#output-hub-modal button').forEach((b) => {
-                        const bt = (b.innerText || "").trim();
-                        if (bt.includes("Start, Ende & Dauer") || bt.includes("Nur Dauer") || bt.includes("Ohne Zeiten")) {
-                            b.classList.remove("ring-2", "ring-orange-500", "bg-orange-50");
-                        }
-                    });
-                    btn.classList.add("ring-2", "ring-orange-500", "bg-orange-50");
                 });
-            }
+                btn.classList.add("ring-2", "ring-orange-500", "bg-orange-50", "active");
+                btn.setAttribute("aria-pressed", "true");
+
+                // Ansicht & Vorschau sofort aktualisieren
+                window.renderPositions?.();
+                window.refreshOutputHubChecklist?.();
+            });
         });
 
         // Stammdaten-Formulare & Listen-Aktionen (Kunden, Projekte, Firma, Stundensätze)
