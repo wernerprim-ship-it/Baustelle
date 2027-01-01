@@ -2,8 +2,9 @@
    app.js – Hauptsteuerung für Digitaler Leistungsnachweis
    Schreinerei Edwin Felten
    Inkl. vollständiger Event-Listener für Dialoge, Positionen, Kostenberechnung,
-   Zeitdarstellungs-Optionen (Word & Ausdruck), Galerie/Kamera, Unterschriften,
-   Stammdaten, Exporte, Cloud-Sync & IndexedDB-Bereinigung.
+   Zeitdarstellungs-Optionen (Word & Ausdruck, abgestimmt auf export.js:
+   uiPrefs.wordTimeMode, data-hub-time-mode), Galerie/Kamera, Unterschriften,
+   Stammdaten, Exporte (inkl. exportToCsv), Cloud-Sync & IndexedDB-Bereinigung.
    ========================================================================== */
 
 (function () {
@@ -137,7 +138,8 @@
         bind("btn-export-excel", "click", (e) => { e.preventDefault(); window.exportToExcel?.(); });
         const doPrint = (e) => {
             e.preventDefault();
-            if (typeof window.printReport === "function") window.printReport();
+            if (typeof window.prepareAndPrint === "function") window.prepareAndPrint();
+            else if (typeof window.printReport === "function") window.printReport();
             else window.print();
         };
         bind("hub-btn-print", "click", doPrint);
@@ -439,14 +441,12 @@
                     if (incomingReports && typeof savedReports !== "undefined") {
                         const norm = (r) => (typeof window.normalizeReport === "function" ? window.normalizeReport(r) : r);
                         if (data.id && !data.reports && !data.savedReports) {
-                            // Einzelner Nachweis
                             const cleaned = norm(sanitizeForIndexedDB(data));
                             const idx = savedReports.findIndex((r) => r.id === cleaned.id);
                             if (idx >= 0) savedReports[idx] = cleaned;
                             else savedReports.unshift(cleaned);
                             if (typeof currentReport !== "undefined") currentReport = cleaned;
                         } else {
-                            // Komplettsicherung
                             savedReports = incomingReports.filter((r) => r && r.id).map(sanitizeForIndexedDB).map(norm);
                         }
                         if (window.idbStore && typeof STORAGE_KEY_REPORTS !== "undefined") {
@@ -604,7 +604,7 @@
         bind("btn-mobile-top-new", "click", (e) => { e.preventDefault(); window.startNewReport?.(); });
         bind("btn-scroll-top", "click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
         bind("btn-share-report", "click", (e) => { e.preventDefault(); window.openOutputHubModal?.(); });
-        bind("btn-export-csv", "click", (e) => { e.preventDefault(); window.exportToCSV?.(); });
+        bind("btn-export-csv", "click", (e) => { e.preventDefault(); window.exportToCsv?.(); });
         bind("btn-share-download-photos", "click", (e) => { e.preventDefault(); window.downloadAllPhotos?.(); });
         bind("hub-btn-native-share", "click", (e) => { e.preventDefault(); window.shareReportNative?.(); });
         bind("btn-share-whatsapp", "click", (e) => { e.preventDefault(); window.shareViaWhatsApp?.(); });
@@ -679,7 +679,7 @@
         byText(mobMenu, "Word", () => window.exportToWord?.());
         byText(mobMenu, "Excel", () => window.exportToExcel?.());
         byText(mobMenu, "Teilen", () => window.openOutputHubModal?.());
-        byText(mobMenu, "Drucken", () => (typeof window.printReport === "function" ? window.printReport() : window.print()));
+        byText(mobMenu, "Drucken", () => (typeof window.prepareAndPrint === "function" ? window.prepareAndPrint() : (typeof window.printReport === "function" ? window.printReport() : window.print())));
         byText(mobMenu, "Ausgabe-Center", () => window.openOutputHubModal?.());
 
         // Großansicht zum Unterschreiben öffnen
@@ -694,43 +694,22 @@
             }
         });
 
-        // Ausgabe-Center Zeit-Optionen (Start, Ende & Dauer / Nur Dauer / Ohne Zeiten)
-        document.querySelectorAll('#output-hub-modal button, [data-time-mode]').forEach((btn) => {
+        // Ausgabe-Center Zeit-Optionen (exakt abgestimmt auf export.js: uiPrefs.wordTimeMode)
+        document.querySelectorAll('#hub-time-mode-group .hub-time-btn, [data-hub-time-mode]').forEach((btn) => {
             if (btn.dataset.timeOptBound === "true") return;
-            const txt = (btn.innerText || "").trim();
-            const isTimeBtn = btn.hasAttribute("data-time-mode") ||
-                txt.includes("Start, Ende & Dauer") ||
-                txt.includes("Nur Dauer") ||
-                txt.includes("Ohne Zeiten");
-            if (!isTimeBtn) return;
-
             btn.dataset.timeOptBound = "true";
             btn.addEventListener("click", (e) => {
                 e.preventDefault();
-                const mode = btn.dataset.timeMode ||
-                    (txt.includes("Nur Dauer") ? "duration" : (txt.includes("Ohne Zeiten") ? "none" : "full"));
+                const mode = btn.dataset.hubTimeMode || "full";
 
-                if (typeof window.setExportTimeMode === "function") {
-                    window.setExportTimeMode(mode);
-                } else if (typeof uiPrefs !== "undefined") {
-                    uiPrefs.exportTimeMode = mode;
+                if (typeof uiPrefs !== "undefined") {
+                    uiPrefs.wordTimeMode = mode;
                     window.saveUiPrefs?.();
                 }
 
-                // Aktiven Button im Ausgabe-Center optisch markieren
-                document.querySelectorAll('#output-hub-modal button, [data-time-mode]').forEach((b) => {
-                    const bt = (b.innerText || "").trim();
-                    if (b.hasAttribute("data-time-mode") || bt.includes("Start, Ende & Dauer") || bt.includes("Nur Dauer") || bt.includes("Ohne Zeiten")) {
-                        b.classList.remove("ring-2", "ring-orange-500", "bg-orange-50", "active");
-                        b.setAttribute("aria-pressed", "false");
-                    }
-                });
-                btn.classList.add("ring-2", "ring-orange-500", "bg-orange-50", "active");
-                btn.setAttribute("aria-pressed", "true");
-
-                // Ansicht & Vorschau sofort aktualisieren
-                window.renderPositions?.();
+                // Button-Optik & Checkliste über export.js aktualisieren
                 window.refreshOutputHubChecklist?.();
+                window.renderPositions?.();
             });
         });
 
