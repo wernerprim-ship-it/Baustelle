@@ -292,6 +292,89 @@
     }
 
     /**
+     * Verbindet alle Haupt- und Export-Buttons (Desktop & Mobil)
+     * direkt mit den vorhandenen globalen Funktionen.
+     */
+    function attachActionButtonListeners() {
+        const bindClick = (id, fn) => {
+            const el = document.getElementById(id);
+            if (!el || el.dataset.actionBound === "true" || typeof fn !== "function") return;
+            el.dataset.actionBound = "true";
+            el.addEventListener("click", (e) => {
+                e.preventDefault();
+                fn();
+            });
+        };
+
+        // Speichern (Desktop & Mobil)
+        bindClick("btn-save-report", window.saveCurrentReport);
+        bindClick("btn-mobile-save", window.saveCurrentReport);
+
+        // Exporte (Ausgabe-Center & Desktop-Menü)
+        bindClick("hub-btn-word", window.exportToWord);
+        bindClick("btn-export-word", window.exportToWord);
+        bindClick("hub-btn-excel", window.exportToExcel);
+        bindClick("btn-export-excel", window.exportToExcel);
+
+        // Drucken / PDF
+        const doPrint = () => {
+            if (typeof window.printReport === "function") window.printReport();
+            else window.print();
+        };
+        bindClick("hub-btn-print", doPrint);
+        bindClick("btn-print", doPrint);
+
+        // Position hinzufügen (Fallback auf globales Array, falls ui.js anders heißt)
+        const addPosHandler = () => {
+            if (typeof window.addPosition === "function") {
+                window.addPosition();
+            } else if (typeof currentReport !== "undefined" && Array.isArray(currentReport.positions)) {
+                currentReport.positions.push({
+                    id: "pos-" + Date.now(),
+                    start: "",
+                    end: "",
+                    pause: 0,
+                    qualifikation: "Meister",
+                    taetigkeit: "",
+                    material: "",
+                    sonstiges: "",
+                    lv: "N"
+                });
+                if (typeof window.saveDraft === "function") window.saveDraft();
+                if (typeof window.renderPositions === "function") window.renderPositions();
+            }
+        };
+        document.querySelectorAll('[data-action="add-position"], #btn-add-position, #btn-add-position-bottom, #btn-mobile-add-pos').forEach((btn) => {
+            if (btn.dataset.actionBound === "true") return;
+            btn.dataset.actionBound = "true";
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                addPosHandler();
+            });
+        });
+
+        // Desktop-Dropdowns (Neu-Menü & Export-Menü) umschalten
+        const setupDropdown = (btnId, menuId) => {
+            const btn = document.getElementById(btnId);
+            const menu = document.getElementById(menuId);
+            if (!btn || !menu || btn.dataset.dropBound === "true") return;
+            btn.dataset.dropBound = "true";
+            btn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                menu.classList.toggle("hidden");
+            });
+            document.addEventListener("click", (e) => {
+                if (!menu.contains(e.target) && e.target !== btn) {
+                    menu.classList.add("hidden");
+                }
+            });
+        };
+        setupDropdown("btn-desktop-new-menu", "desktop-new-dropdown");
+        setupDropdown("btn-desktop-export-menu", "desktop-export-dropdown");
+        setupDropdown("btn-mobile-more-menu", "mobile-more-dropdown");
+    }
+
+    /**
      * Initialisiert die gesamte Anwendung beim Laden der Seite.
      */
     async function initApp() {
@@ -314,6 +397,7 @@
         if (typeof window.initExportEvents === "function") window.initExportEvents();
         attachHistoryListListener();
         attachDialogButtonListeners();
+        attachActionButtonListeners();
 
         // 3. Zuerst vorhandene lokale Daten sofort anzeigen
         refreshUI();
