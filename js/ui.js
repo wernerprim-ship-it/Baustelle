@@ -696,7 +696,7 @@ function renderCompanyBranding() {
     const c = masterData.company || DEFAULT_COMPANY_DATA;
     const logoHtml = c.logoDataUrl
         ? `<img src="${c.logoDataUrl}" alt="${escapeHtml(c.name)}" class="max-w-full max-h-full object-contain" />`
-        : DEFAULT_CARPENTRY_SVG;
+        : `<img src="${DEFAULT_LOGO_DATA_URL}" alt="${escapeHtml(c.name)}" class="max-w-full max-h-full object-contain" />`;
 
     const appLogoEl = document.getElementById('app-header-logo-container');
     if (appLogoEl) appLogoEl.innerHTML = logoHtml;
@@ -746,7 +746,7 @@ function renderCompanyForm() {
     if (prevBox) {
         prevBox.innerHTML = c.logoDataUrl
             ? `<img src="${c.logoDataUrl}" alt="Firmenlogo" class="max-w-full max-h-full object-contain" />`
-            : `<div class="w-11 h-11">${DEFAULT_CARPENTRY_SVG}</div>`;
+            : `<img src="${DEFAULT_LOGO_DATA_URL}" alt="Firmenlogo" class="w-11 h-11 object-contain" />`;
     }
     if (resetBtn) {
         resetBtn.classList.toggle('hidden', !c.logoDataUrl);
