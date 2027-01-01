@@ -468,6 +468,63 @@
 
     }
 
+
+    /**
+     * Verbindet verbleibende Buttons ohne eigene ID (mobiles Menü,
+     * Sektions-Sprungmarken, Unterschrift-Großansicht & Zeit-Optionen).
+     */
+    function attachRemainingUnboundButtons() {
+        const byText = (selector, textPart, handler) => {
+            document.querySelectorAll(selector).forEach((el) => {
+                if (el.dataset.extraBound === "true") return;
+                const txt = (el.innerText || el.title || "").trim();
+                if (!txt.includes(textPart)) return;
+                el.dataset.extraBound = "true";
+                el.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    handler(el, e);
+                });
+            });
+        };
+
+        // Mobiles Drei-Punkte-Menü (#mobile-more-dropdown)
+        const mobMenu = "#mobile-more-dropdown button";
+        byText(mobMenu, "Folgetag", () => window.startNextDayReport?.());
+        byText(mobMenu, "Stammdaten", () => window.openMasterDataDrawer?.("customers"));
+        byText(mobMenu, "Word", () => window.exportToWord?.());
+        byText(mobMenu, "Excel", () => window.exportToExcel?.());
+        byText(mobMenu, "Teilen", () => window.openOutputHubModal?.());
+        byText(mobMenu, "Drucken", () => (typeof window.printReport === "function" ? window.printReport() : window.print()));
+        byText(mobMenu, "Ausgabe-Center", () => window.openOutputHubModal?.());
+
+        // Großansicht zum Unterschreiben öffnen
+        byText("button", "Großansicht zum Unterschreiben", (el) => {
+            const modal = document.getElementById("sig-fullscreen-modal") || document.getElementById("signature-fullscreen-modal");
+            if (modal) {
+                modal.classList.remove("hidden");
+                modal.classList.add("flex");
+            } else if (typeof window.openFullscreenSignature === "function") {
+                const role = el.closest("#sig-box-customer, [data-sig-role='customer']") ? "customer" : "contractor";
+                window.openFullscreenSignature(role);
+            }
+        });
+
+        // Sektions-Navigation (1 Auftrag, 2 Pos., 3 Unterschrift, 4 Fotos)
+        const scrollToSec = (ids) => {
+            for (const id of ids) {
+                const target = document.getElementById(id);
+                if (target) {
+                    target.scrollIntoView({ behavior: "smooth", block: "start" });
+                    break;
+                }
+            }
+        };
+        byText("button", "Auftrag", () => scrollToSec(["section-header", "header-collapsible-body"]));
+        byText("button", "Pos.", () => scrollToSec(["section-positions", "view-cards-wrapper", "view-table-wrapper"]));
+        byText("button", "Unterschr", () => scrollToSec(["section-signatures", "signatures-collapsible-body"]));
+        byText("button", "Fotos", () => scrollToSec(["section-photos", "photos-collapsible-body"]));
+    }
+
     /**
      * Synchronisiert Stammdaten und Leistungsnachweise aus Firestore nach IndexedDB / savedReports
      * und rendert die Oberfläche anschließend sofort neu.
@@ -577,6 +634,7 @@
         attachActionButtonListeners();
         attachMediaAndSignatureListeners();
         attachDrawerInternalListeners();
+        attachRemainingUnboundButtons();
 
         refreshUI();
         await syncFromCloud();
