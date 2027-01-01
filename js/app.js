@@ -1,8 +1,8 @@
 /* ==========================================================================
    app.js – Hauptsteuerung für Digitaler Leistungsnachweis
    Schreinerei Edwin Felten
-   Inkl. vollständiger Event-Listener für Dialoge, Positionen, Galerie/Kamera,
-   Unterschriften, Stammdaten, Exporte, Cloud-Sync & IndexedDB-Bereinigung.
+   Inkl. vollständiger Event-Listener für Dialoge, Positionen, Kostenberechnung,
+   Galerie/Kamera, Unterschriften, Stammdaten, Exporte, Cloud-Sync & IndexedDB-Bereinigung.
    ========================================================================== */
 
 (function () {
@@ -272,6 +272,122 @@
     }
 
     /**
+     * Verbindet alle Felder & Checkboxen für die Kosten- und Preisberechnung.
+     */
+    function attachBillingListeners() {
+        // 1. Checkbox "Preise anzeigen" (Hauptansicht & Ausgabe-Center synchronisieren)
+        const syncShowPrices = (checked) => {
+            if (typeof uiPrefs !== "undefined") {
+                uiPrefs.showPrices = Boolean(checked);
+                window.saveUiPrefs?.();
+            }
+            const mainToggle = document.getElementById("toggle-show-prices");
+            const hubToggle = document.getElementById("hub-toggle-prices");
+            if (mainToggle) mainToggle.checked = Boolean(checked);
+            if (hubToggle) hubToggle.checked = Boolean(checked);
+
+            window.renderBillingFields?.();
+            window.renderPositions?.();
+            window.updateTotals?.();
+            window.refreshOutputHubChecklist?.();
+        };
+
+        const mainPriceEl = document.getElementById("toggle-show-prices");
+        if (mainPriceEl && typeof uiPrefs !== "undefined") {
+            mainPriceEl.checked = Boolean(uiPrefs.showPrices);
+        }
+        bind("toggle-show-prices", "change", (e) => syncShowPrices(e.target.checked));
+        bind("hub-toggle-prices", "change", (e) => syncShowPrices(e.target.checked));
+
+        // 2. Checkbox "15-Min. Rundung"
+        const roundEl = document.getElementById("toggle-round-15");
+        if (roundEl && typeof uiPrefs !== "undefined") {
+            roundEl.checked = Boolean(uiPrefs.roundTo15);
+        }
+        bind("toggle-round-15", "change", (e) => {
+            if (typeof uiPrefs !== "undefined") {
+                uiPrefs.roundTo15 = Boolean(e.target.checked);
+                window.saveUiPrefs?.();
+            }
+            window.renderPositions?.();
+            window.updateTotals?.();
+        });
+
+        // 3. Anfahrt (€ netto)
+        bind("input-bill-travel", "input", (e) => {
+            if (typeof currentReport === "undefined") return;
+            if (!currentReport.billing) currentReport.billing = {};
+            const val = parseFloat(String(e.target.value).replace(",", ".")) || 0;
+            currentReport.billing.travelCost = val;
+            window.updateTotals?.();
+            window.saveDraft?.();
+        });
+
+        // 4. Kilometer (berechnet automatisch Anfahrt = km * km-Satz)
+        bind("input-bill-km", "input", (e) => {
+            if (typeof currentReport === "undefined") return;
+            if (!currentReport.billing) currentReport.billing = {};
+            const km = parseFloat(String(e.target.value).replace(",", ".")) || 0;
+            currentReport.billing.travelKm = e.target.value;
+            const kmRate = Number(masterData?.billing?.kmRate ?? 0.5);
+            const calcTravel = Math.round(km * kmRate * 100) / 100;
+            currentReport.billing.travelCost = calcTravel;
+            const travelInp = document.getElementById("input-bill-travel");
+            if (travelInp) travelInp.value = calcTravel || "";
+            window.updateTotals?.();
+            window.saveDraft?.();
+        });
+
+        // 5. Materialpauschale / -kosten (€ netto)
+        bind("input-bill-material-cost", "input", (e) => {
+            if (typeof currentReport === "undefined") return;
+            if (!currentReport.billing) currentReport.billing = {};
+            const val = parseFloat(String(e.target.value).replace(",", ".")) || 0;
+            currentReport.billing.materialCost = val;
+            window.updateTotals?.();
+            window.saveDraft?.();
+        });
+
+        // 6. Formular "Stundensätze speichern" im Stammdaten-Drawer (#form-md-billing)
+        bind("form-md-billing", "submit", (e) => {
+            e.preventDefault();
+            if (typeof masterData === "undefined") return;
+            if (!masterData.billing) masterData.billing = {};
+            if (!masterData.billing.rates) masterData.billing.rates = {};
+
+            const num = (id, fallback = 0) => {
+                const el = document.getElementById(id);
+                const parsed = parseFloat(String(el?.value ?? "").replace(",", "."));
+                return isNaN(parsed) ? fallback : parsed;
+            };
+
+            masterData.billing.rates.meister = num("bill-rate-meister", 65);
+            masterData.billing.rates.geselle = num("bill-rate-geselle", 50);
+            masterData.billing.rates.azubi1 = num("bill-rate-azubi1", 30);
+            masterData.billing.rates.azubi2 = num("bill-rate-azubi2", 35);
+            masterData.billing.rates.azubi3 = num("bill-rate-azubi3", 40);
+            masterData.billing.rates.azubi = num("bill-rate-azubi", 40);
+            masterData.billing.rates.pauschale = num("bill-rate-pauschale", 25);
+            masterData.billing.hourlyRate = masterData.billing.rates.geselle;
+            masterData.billing.vatRate = num("bill-vat-rate", 19);
+            masterData.billing.travelFlat = num("bill-travel-flat", 25);
+            masterData.billing.kmRate = num("bill-km-rate", 0.5);
+
+            // MwSt.-Satz direkt auch im aktuellen Beleg aktualisieren
+            if (typeof currentReport !== "undefined") {
+                if (!currentReport.billing) currentReport.billing = {};
+                currentReport.billing.vatRate = masterData.billing.vatRate;
+                window.saveDraft?.();
+            }
+
+            window.saveMasterData?.();
+            window.renderPositions?.();
+            window.updateTotals?.();
+            window.showToast?.("Stundensätze & MwSt. gespeichert.", "success");
+        });
+    }
+
+    /**
      * Verbindet Kamera, Galerie, Foto-Grid (Zoom, Tagging, Bildbeschreibung, Löschen)
      * sowie digitale Unterschriften (Canvas & Bearbeiten-Umschalter).
      */
@@ -299,7 +415,6 @@
             await window.handlePhotoFilesSelected?.(e.target.files);
             e.target.value = "";
         });
-
 
         // JSON-Sicherung einspielen (input-backup-file)
         bind("input-backup-file", "change", async (e) => {
@@ -536,9 +651,7 @@
                 window.showToast?.("Anfahrtspauschale übernommen.", "success");
             }
         });
-
     }
-
 
     /**
      * Verbindet verbleibende Buttons ohne eigene ID (mobiles Menü,
@@ -579,7 +692,6 @@
                 window.openFullscreenSignature(role);
             }
         });
-
 
         // Ausgabe-Center Zeit-Optionen (Start, Ende & Dauer / Nur Dauer / Ohne Zeiten)
         document.querySelectorAll('#output-hub-modal button, [data-time-mode]').forEach((btn) => {
@@ -782,6 +894,7 @@
 
         attachDialogButtonListeners();
         attachActionButtonListeners();
+        attachBillingListeners();
         attachMediaAndSignatureListeners();
         attachDrawerInternalListeners();
         attachRemainingUnboundButtons();
