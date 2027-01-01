@@ -2004,8 +2004,8 @@ document.addEventListener('DOMContentLoaded', () => {
             closeHistoryDrawer();
 
             if ((!currentReport.fotos || currentReport.fotos.length === 0) && Number(currentReport.cloudPhotoCount || 0) > 0) {
-                if (window.Cloud?.pullReportPhotos) {
-                    window.Cloud.pullReportPhotos(currentReport.id).then(async (cloudPhotos) => {
+                if (window.Cloud?.fetchReportPhotos) {
+                    window.Cloud.fetchReportPhotos(currentReport.id).then(async (cloudPhotos) => {
                         if (Array.isArray(cloudPhotos) && cloudPhotos.length > 0 && currentReport.id === id) {
                             currentReport.fotos = cloudPhotos;
                             await saveDraft();
