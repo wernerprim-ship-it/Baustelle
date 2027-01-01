@@ -509,6 +509,53 @@
             }
         });
 
+
+        // Ausgabe-Center Zeit-Optionen (Start, Ende & Dauer / Nur Dauer / Ohne Zeiten)
+        document.querySelectorAll('#output-hub-modal button, [data-time-mode]').forEach((btn) => {
+            if (btn.dataset.timeOptBound === "true") return;
+            const txt = (btn.innerText || "").trim();
+            if (txt.includes("Start, Ende & Dauer") || txt.includes("Nur Dauer") || txt.includes("Ohne Zeiten")) {
+                btn.dataset.timeOptBound = "true";
+                btn.addEventListener("click", (e) => {
+                    e.preventDefault();
+                    const mode = txt.includes("Nur Dauer") ? "duration" : (txt.includes("Ohne Zeiten") ? "none" : "full");
+                    if (typeof window.setExportTimeMode === "function") {
+                        window.setExportTimeMode(mode);
+                    } else if (typeof uiPrefs !== "undefined") {
+                        uiPrefs.exportTimeMode = mode;
+                    }
+                    document.querySelectorAll('#output-hub-modal button').forEach((b) => {
+                        const bt = (b.innerText || "").trim();
+                        if (bt.includes("Start, Ende & Dauer") || bt.includes("Nur Dauer") || bt.includes("Ohne Zeiten")) {
+                            b.classList.remove("ring-2", "ring-orange-500", "bg-orange-50");
+                        }
+                    });
+                    btn.classList.add("ring-2", "ring-orange-500", "bg-orange-50");
+                });
+            }
+        });
+
+        // Stammdaten-Formulare & Listen-Aktionen (Kunden, Projekte, Firma, Stundensätze)
+        const mdDrawer = document.getElementById("masterdata-drawer") || document.body;
+        if (mdDrawer && mdDrawer.dataset.mdFormBound !== "true") {
+            mdDrawer.dataset.mdFormBound = "true";
+            mdDrawer.addEventListener("click", (e) => {
+                const btn = e.target.closest("button");
+                if (!btn) return;
+                const txt = (btn.innerText || "").trim();
+
+                if (txt === "Kunde speichern" && typeof window.saveCustomerFromForm === "function") {
+                    e.preventDefault(); window.saveCustomerFromForm();
+                } else if (txt === "Projekt speichern" && typeof window.saveProjectFromForm === "function") {
+                    e.preventDefault(); window.saveProjectFromForm();
+                } else if (txt === "Firmendaten speichern" && typeof window.saveCompanyFromForm === "function") {
+                    e.preventDefault(); window.saveCompanyFromForm();
+                } else if (txt === "Sätze speichern" && typeof window.saveBillingFromForm === "function") {
+                    e.preventDefault(); window.saveBillingFromForm();
+                }
+            });
+        }
+
         // Sektions-Navigation (1 Auftrag, 2 Pos., 3 Unterschrift, 4 Fotos)
         const scrollToSec = (ids) => {
             for (const id of ids) {
