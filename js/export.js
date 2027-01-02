@@ -180,7 +180,7 @@
     if (onlyLv) {
       const filteredRaw = (currentReport.positionen || []).filter((p) => (p.lv === 'N' ? 'N' : 'J') === 'J');
       if (filteredRaw.length === 0) {
-        throw new Error('Keine Positionen mit LV = J für die Word-Ausgabe vorhanden.');
+        throw new Error('Keine Positionen mit LV = J für die Excel-Ausgabe vorhanden.');
       }
       report.positions = report.positions.filter((p) => p.lv === 'J');
       report.totals = getReportBillingTotals({ ...currentReport, positionen: filteredRaw });
@@ -1286,7 +1286,7 @@
       new Paragraph({
         children: [
           new TextRun({
-            text: 'Mit freundlichen Grüssen',
+            text: 'Mit freundlichen Grüßen',
             size: 18,
             color: SLATE_TEXT,
             font: 'Calibri',
@@ -1759,6 +1759,30 @@
       );
     }
     rows.push(sumCols.map(escapeCsvField).join(';'));
+
+    if (showPrices) {
+      const addCsvTotalRow = (label, amount) => {
+        const extraCols = [
+          report.docId,
+          germanDate,
+          report.kunde || '',
+          report.projekt || '',
+          report.adresse || '',
+          'SUMME',
+          '', '', '', '', '', '', '',
+          label,
+          '', '',
+          '',
+          amount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        ];
+        rows.push(extraCols.map(escapeCsvField).join(';'));
+      };
+      if (totals.travelCost > 0) addCsvTotalRow('Anfahrt (€ netto)', totals.travelCost);
+      if (totals.materialCost > 0) addCsvTotalRow('Materialkosten (€ netto)', totals.materialCost);
+      addCsvTotalRow('Zwischensumme Netto', totals.totalNet);
+      addCsvTotalRow(`zzgl. ${totals.vatRate} % MwSt.`, totals.vatAmount);
+      addCsvTotalRow('GESAMTBETRAG (inkl. MwSt.)', totals.totalGross);
+    }
 
     const csvContent = '\uFEFF' + rows.join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
