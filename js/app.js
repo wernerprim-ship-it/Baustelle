@@ -1,10 +1,8 @@
 /* ==========================================================================
    app.js – Hauptsteuerung für Digitaler Leistungsnachweis
    Schreinerei Edwin Felten
-   Inkl. vollständiger Event-Listener für Dialoge, Positionen, Kostenberechnung,
-   Zeitdarstellungs-Optionen (Word & Ausdruck, abgestimmt auf export.js:
-   uiPrefs.wordTimeMode, data-hub-time-mode), Galerie/Kamera, Unterschriften,
-   Stammdaten, Exporte (inkl. exportToCsv), Cloud-Sync & IndexedDB-Bereinigung.
+   Vollständige, berichtigte Version inkl. Klick-Handler für
+   Stammdaten-Listen (#md-project-list & #md-customer-list).
    ========================================================================== */
 
 (function () {
@@ -576,7 +574,8 @@
     }
 
     /**
-     * Verbindet Stammdaten-Tabs, Suche & Archiv-Filter.
+     * Verbindet Stammdaten-Tabs, Suche, Archiv-Filter sowie
+     * die Klick-Handler für Kunden- (#md-customer-list) und Projekt-Liste (#md-project-list).
      */
     function attachDrawerInternalListeners() {
         document.querySelectorAll(".md-tab-btn").forEach((btn) => {
@@ -599,6 +598,140 @@
 
         bind("md-cust-search", "input", (e) => window.renderCustomerMasterList?.(e.target.value));
         bind("md-proj-search", "input", (e) => window.renderProjectMasterList?.(e.target.value));
+
+        // -----------------------------------------------------------------
+        // PROJEKT-LISTE: KLICK-HANDLER (Übernehmen, Bearbeiten, Löschen)
+        // -----------------------------------------------------------------
+        const projListEl = document.getElementById("md-project-list");
+        if (projListEl && projListEl.dataset.projBound !== "true") {
+            projListEl.dataset.projBound = "true";
+            projListEl.addEventListener("click", async (e) => {
+                const btn = e.target.closest("[data-md-proj-action]");
+                if (!btn) return;
+
+                const action = btn.dataset.mdProjAction;
+                const id = btn.dataset.id;
+                if (!id || typeof masterData === "undefined") return;
+
+                const proj = masterData.projects.find((p) => p.id === id);
+                if (!proj) return;
+
+                if (action === "use") {
+                    currentReport.projekt = proj.name || "";
+                    if (proj.customerName) currentReport.kunde = proj.customerName;
+                    if (proj.address) currentReport.adresse = proj.address;
+                    if (currentReport.signatures && typeof window.buildDefaultSignaturePlaceDate === "function") {
+                        currentReport.signatures.customerPlaceDate = window.buildDefaultSignaturePlaceDate("customer", currentReport);
+                        window.renderSignatures?.();
+                    }
+                    await window.saveDraft?.();
+                    window.renderHeaderFields?.();
+                    window.closeMasterDataDrawer?.();
+                    window.showToast?.(`Projekt „${proj.name}“ übernommen.`, "success");
+                } else if (action === "edit") {
+                    document.getElementById("md-proj-id").value = proj.id;
+                    document.getElementById("md-proj-name").value = proj.name || "";
+                    document.getElementById("md-proj-customer").value = proj.customerName || "";
+                    const addrEl = document.getElementById("md-proj-address");
+                    if (addrEl) {
+                        addrEl.value = proj.address || "";
+                        window.autoResizeField?.(addrEl);
+                        addrEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                    const titleEl = document.getElementById("md-proj-form-title");
+                    if (titleEl) titleEl.textContent = "Projekt bearbeiten";
+                    const submitLbl = document.getElementById("md-proj-submit-label");
+                    if (submitLbl) submitLbl.textContent = "Änderungen speichern";
+                    document.getElementById("btn-md-proj-cancel-edit")?.classList.remove("hidden");
+                } else if (action === "delete") {
+                    const ok = typeof window.showConfirmDialog === "function"
+                        ? await window.showConfirmDialog({
+                            title: "Projekt löschen?",
+                            message: `Das Projekt „${proj.name}“ wird dauerhaft aus dem Stamm entfernt.`,
+                            confirmText: "Löschen"
+                        })
+                        : confirm(`Das Projekt „${proj.name}“ wirklich löschen?`);
+                    if (!ok) return;
+
+                    masterData.projects = masterData.projects.filter((p) => p.id !== id);
+                    window.saveMasterData?.();
+                    window.renderMasterDataUI?.();
+                    window.renderDatalists?.();
+                    window.showToast?.(`Projekt „${proj.name}“ gelöscht.`, "info");
+                }
+            });
+        }
+
+        // -----------------------------------------------------------------
+        // KUNDEN-LISTE: KLICK-HANDLER (Übernehmen, Bearbeiten, Löschen)
+        // -----------------------------------------------------------------
+        const custListEl = document.getElementById("md-customer-list");
+        if (custListEl && custListEl.dataset.custBound !== "true") {
+            custListEl.dataset.custBound = "true";
+            custListEl.addEventListener("click", async (e) => {
+                const btn = e.target.closest("[data-md-cust-action]");
+                if (!btn) return;
+
+                const action = btn.dataset.mdCustAction;
+                const id = btn.dataset.id;
+                if (!id || typeof masterData === "undefined") return;
+
+                const cust = masterData.customers.find((c) => c.id === id);
+                if (!cust) return;
+
+                if (action === "use") {
+                    currentReport.kunde = cust.name || "";
+                    if (cust.address) currentReport.adresse = cust.address;
+                    if (cust.defaultProject) currentReport.projekt = cust.defaultProject;
+                    if (cust.hourlyRate !== undefined && cust.hourlyRate !== "" && !isNaN(Number(cust.hourlyRate))) {
+                        if (!currentReport.billing) currentReport.billing = {};
+                        currentReport.billing.hourlyRate = Number(cust.hourlyRate);
+                        window.renderBillingFields?.();
+                        window.updateTotals?.();
+                    }
+                    if (currentReport.signatures && typeof window.buildDefaultSignaturePlaceDate === "function") {
+                        currentReport.signatures.customerPlaceDate = window.buildDefaultSignaturePlaceDate("customer", currentReport);
+                        window.renderSignatures?.();
+                    }
+                    await window.saveDraft?.();
+                    window.renderHeaderFields?.();
+                    window.closeMasterDataDrawer?.();
+                    window.showToast?.(`Kunde „${cust.name}“ übernommen.`, "success");
+                } else if (action === "edit") {
+                    document.getElementById("md-cust-id").value = cust.id;
+                    document.getElementById("md-cust-name").value = cust.name || "";
+                    document.getElementById("md-cust-default-proj").value = cust.defaultProject || "";
+                    const addrEl = document.getElementById("md-cust-address");
+                    if (addrEl) {
+                        addrEl.value = cust.address || "";
+                        window.autoResizeField?.(addrEl);
+                        addrEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                    document.getElementById("md-cust-rate").value = cust.hourlyRate !== undefined ? cust.hourlyRate : "";
+                    document.getElementById("md-cust-note").value = cust.note || "";
+                    const titleEl = document.getElementById("md-cust-form-title");
+                    if (titleEl) titleEl.textContent = "Kunden bearbeiten";
+                    const submitLbl = document.getElementById("md-cust-submit-label");
+                    if (submitLbl) submitLbl.textContent = "Änderungen speichern";
+                    document.getElementById("btn-md-cust-cancel-edit")?.classList.remove("hidden");
+                } else if (action === "delete") {
+                    const ok = typeof window.showConfirmDialog === "function"
+                        ? await window.showConfirmDialog({
+                            title: "Kunde löschen?",
+                            message: `Der Kunde „${cust.name}“ wird dauerhaft aus dem Stamm entfernt.`,
+                            confirmText: "Löschen"
+                        })
+                        : confirm(`Den Kunden „${cust.name}“ wirklich löschen?`);
+                    if (!ok) return;
+
+                    masterData.customers = masterData.customers.filter((c) => c.id !== id);
+                    window.saveMasterData?.();
+                    window.renderMasterDataUI?.();
+                    window.renderDatalists?.();
+                    window.showToast?.(`Kunde „${cust.name}“ gelöscht.`, "info");
+                }
+            });
+        }
 
         // Fehlende Dialog-, Mobil-, Export-, Backup- & Stammdaten-Buttons
         bind("btn-mobile-top-new", "click", (e) => { e.preventDefault(); window.startNewReport?.(); });
@@ -722,9 +855,9 @@
                 if (!btn) return;
                 const txt = (btn.innerText || "").trim();
 
-                if (txt === "Kunde speichern" && typeof window.saveCustomerFromForm === "function") {
+                if ((txt === "Kunde speichern" || txt === "Änderungen speichern") && btn.closest("#form-md-customer") && typeof window.saveCustomerFromForm === "function") {
                     e.preventDefault(); window.saveCustomerFromForm();
-                } else if (txt === "Projekt speichern" && typeof window.saveProjectFromForm === "function") {
+                } else if ((txt === "Projekt speichern" || txt === "Änderungen speichern") && btn.closest("#form-md-project") && typeof window.saveProjectFromForm === "function") {
                     e.preventDefault(); window.saveProjectFromForm();
                 } else if (txt === "Firmendaten speichern" && typeof window.saveCompanyFromForm === "function") {
                     e.preventDefault(); window.saveCompanyFromForm();
