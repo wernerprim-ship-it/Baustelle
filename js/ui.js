@@ -814,10 +814,6 @@ function updateTotals() {
         if (bill.travelCost > 0) parts.push(`Anfahrt: ${formatEuro(bill.travelCost)}`);
         if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
         line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
-    }`);
-        if (bill.travelCost > 0) parts.push(`Anfahrt: ${formatEuro(bill.travelCost)}`);
-        if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
-        line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
     }
 	
 	
@@ -2022,22 +2018,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
-} else if (action === 'delete') {
-            const ok = await showConfirmDialog({
-                title: 'Projekt löschen?',
-                message: `Das Projekt „${proj.name}“ wird dauerhaft aus dem Stamm entfernt.`,
-                confirmText: 'Löschen'
-            });
-            if (!ok) return;
 
-            masterData.projects = masterData.projects.filter((p) => p.id !== id);
-            saveMasterData();
-            renderMasterDataUI();
-            renderDatalists();
-            showToast(`Projekt „${proj.name}“ gelöscht.`, 'info');
-        }
-    });
-});
 
 
 // =========================================================================
