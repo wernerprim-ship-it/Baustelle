@@ -149,7 +149,7 @@
                 if (isNaN(idx) || !currentReport.calcRows?.[idx]) return;
 
                 currentReport.calcRows[idx][field] = inp.value;
-                const rowSumEl = document.getElementById(`calc-row-sum-${idx}`);
+                const rowSumEl = document.getElementById(`calc-row-total-${idx}`);
                 if (rowSumEl && typeof window.getCalcRowTotal === "function" && typeof window.formatEuro === "function") {
                     rowSumEl.textContent = window.formatEuro(window.getCalcRowTotal(currentReport.calcRows[idx]));
                 }
