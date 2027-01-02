@@ -1378,13 +1378,11 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 </div> 
 </div> 
 </div> 
+</div>
+</section>
 
-
-<!-- =====================================================================
-     ABSCHNITT: AUFMASS / MENGENBERECHNUNG (A × B × Preis)
-     Einfügen in index.html (z. B. direkt unter den Positionen)
-     ===================================================================== -->
-<section id="section-calc" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+<!-- Sektion: Aufmaß / Mengenberechnung (A × B × Preis) -->
+<section id="section-calc" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none">
     <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
             <span class="px-2 py-0.5 rounded-md bg-brand-600 text-white text-xs font-bold shrink-0">Aufmaß</span>
@@ -1420,81 +1418,6 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
         </table>
     </div>
 </section>
-
-<datalist id="list-calc-einheiten">
-    <option value="m²"></option>
-    <option value="lfm"></option>
-    <option value="m³"></option>
-    <option value="Stk."></option>
-    <option value="Std."></option>
-    <option value="kg"></option>
-</datalist>
-
-
-
-
-
-<!-- Optionaler Abrechnungs- & Kalkulationsbereich (sichtbar wenn "Preise anzeigen" aktiv) --> 
-<div id="billing-summary-panel" class="hidden pt-3.5 border-t border-slate-200 space-y-3"> 
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 no-print"> 
-<div class="bg-white p-3 rounded-xl border border-slate-200"> 
-<div class="flex items-center justify-between mb-1"> 
-<label for="input-bill-travel" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Anfahrt (€ netto)</label> 
-<button id="btn-apply-travel-flat" type="button" class="text-xs font-semibold text-brand-700 hover:underline py-0.5">Pauschale</button> 
-</div> 
-<div class="flex items-center gap-1.5"> 
-<input id="input-bill-travel" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
-<div class="flex items-center gap-1 shrink-0" title="Kilometer eingeben (multipliziert mit km-Satz)"> 
-<input id="input-bill-km" type="number" inputmode="decimal" step="0.1" min="0" placeholder="km" class="w-20 min-h-[42px] px-2 py-1.5 text-base sm:text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none tabular-nums" /> 
-</div> 
-</div> 
-</div> 
-
-<div class="bg-white p-3 rounded-xl border border-slate-200"> 
-<label for="input-bill-material-cost" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Materialpauschale / -kosten (€ netto)</label> 
-<input id="input-bill-material-cost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" class="w-full min-h-[42px] px-2.5 py-1.5 text-base sm:text-sm font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 tabular-nums" /> 
-</div> 
-
-<div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between"> 
-<div class="flex items-center justify-between text-xs text-slate-600"> 
-<span>Arbeitslohn (nach Qualifikation):</span> 
-<strong id="bill-labor-net-display" class="tabular-nums text-slate-900">0,00 €</strong> 
-</div> 
-<div class="flex items-center justify-between text-xs text-slate-600 mt-1"> 
-<span>Anfahrt &amp; Material:</span> 
-<strong id="bill-extras-net-display" class="tabular-nums text-slate-900">0,00 €</strong> 
-</div> 
-<div class="flex items-center justify-between text-xs text-slate-500 mt-1 pt-1 border-t border-slate-100"> 
-<span id="bill-vat-label">zzgl. 19 % MwSt.:</span> 
-<span id="bill-vat-amount-display" class="tabular-nums">0,00 €</span> 
-</div> 
-</div> 
-</div> 
-
-
-
-<!-- Druck- & Gesamtbetrag-Leiste --> 
-<div class="bg-emerald-50/80 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"> 
-<div class="text-xs text-emerald-950 space-y-0.5"> 
-<div class="font-semibold" id="bill-print-breakdown-line">Arbeitszeit: 0,00 h = 0,00 €</div> 
-<div class="text-[11px] text-emerald-800" id="bill-print-extras-line">Anfahrt: 0,00 € • Materialkosten: 0,00 €</div> 
-</div> 
-<div class="flex items-center gap-4 ml-auto"> 
-<div class="text-right"> 
-<span class="text-[11px] uppercase tracking-wider font-semibold text-emerald-800 block">Summe Netto</span> 
-<span id="bill-total-net-display" class="text-sm sm:text-base font-bold text-slate-900 tabular-nums">0,00 €</span> 
-</div> 
-<div class="h-7 w-px bg-emerald-300"></div> 
-<div class="text-right"> 
-<span class="text-[11px] uppercase tracking-wider font-semibold text-emerald-800 block" id="bill-gross-header-label">Gesamtbetrag (inkl. MwSt.)</span> 
-<span id="bill-total-gross-display" class="text-base sm:text-lg font-bold text-emerald-900 tabular-nums">0,00 €</span> 
-</div> 
-</div> 
-</div> 
-</div> 
-</div> 
-
-</section> 
 
 
 
