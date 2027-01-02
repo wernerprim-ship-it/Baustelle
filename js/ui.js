@@ -210,29 +210,7 @@ function normalizeReport(rawReport) {
     return baseObj;
 }
 
-// neu ======================= Aufmass
-const calcNet = roundCurrency(getCalcTotalSum(report));
-    const laborNet = laborNetSum;
-    const extrasNet = roundCurrency(travelCost + materialCost + calcNet);
-    const totalNet = roundCurrency(laborNet + extrasNet);
-    const vatAmount = roundCurrency(totalNet * (vatRate / 100));
-    const totalGross = roundCurrency(totalNet + vatAmount);
 
-    return {
-        totalNetMinutes,
-        decHours,
-        hourlyRate,
-        byQualification,
-        calcNet,
-        travelCost,
-        materialCost,
-        vatRate,
-        laborNet,
-        extrasNet,
-        totalNet,
-        vatAmount,
-        totalGross
-    };
 
 
 
@@ -832,22 +810,11 @@ function updateTotals() {
     }
     if (line2El) {
         const parts = [];
-        if (bill.travelCost > 0) parts.push(`Anfahrt: ${formatEuro(bill.travelCost)}`);
-        if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
-        line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
-    }
-	// ====== aufmass neu
-if (line2El) {
-        const parts = [];
         if (bill.calcNet > 0) parts.push(`Aufmaß (A×B×Preis): ${formatEuro(bill.calcNet)}`);
         if (bill.travelCost > 0) parts.push(`Anfahrt: ${formatEuro(bill.travelCost)}`);
         if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
         line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
-    }	
-	
-	if (line2El) {
-        const parts = [];
-        if (bill.calcNet > 0) parts.push(`Aufmaß (A×B×Preis): ${formatEuro(bill.calcNet)}`);
+    }`);
         if (bill.travelCost > 0) parts.push(`Anfahrt: ${formatEuro(bill.travelCost)}`);
         if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
         line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
@@ -2055,48 +2022,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
-// =========================================================================
-// PROJEKT-LISTE: KLICK-HANDLER (Übernehmen, Bearbeiten, Löschen)
-// =========================================================================
-document.addEventListener('DOMContentLoaded', () => {
-    const projListEl = document.getElementById('md-project-list');
-    if (!projListEl) return;
-
-    projListEl.addEventListener('click', async (e) => {
-        const btn = e.target.closest('[data-md-proj-action]');
-        if (!btn) return;
-
-        const action = btn.dataset.mdProjAction;
-        const id = btn.dataset.id;
-        if (!id) return;
-
-        const proj = masterData.projects.find((p) => p.id === id);
-        if (!proj) return;
-
-        if (action === 'use') {
-            currentReport.projekt = proj.name || '';
-            if (proj.customerName) currentReport.kunde = proj.customerName;
-            if (proj.address) currentReport.adresse = proj.address;
-            if (currentReport.signatures) {
-                currentReport.signatures.customerPlaceDate = buildDefaultSignaturePlaceDate('customer', currentReport);
-                renderSignatures();
-            }
-            await saveDraft();
-            renderHeaderFields();
-            closeMasterDataDrawer();
-            showToast(`Projekt „${proj.name}“ übernommen.`, 'success');
-        } else if (action === 'edit') {
-            document.getElementById('md-proj-id').value = proj.id;
-            document.getElementById('md-proj-name').value = proj.name || '';
-            document.getElementById('md-proj-customer').value = proj.customerName || '';
-            const addrEl = document.getElementById('md-proj-address');
-            addrEl.value = proj.address || '';
-            autoResizeField(addrEl);
-            document.getElementById('md-proj-form-title').textContent = 'Projekt bearbeiten';
-            document.getElementById('md-proj-submit-label').textContent = 'Änderungen speichern';
-            document.getElementById('btn-md-proj-cancel-edit').classList.remove('hidden');
-            addrEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        } else if (action === 'delete') {
+} else if (action === 'delete') {
             const ok = await showConfirmDialog({
                 title: 'Projekt löschen?',
                 message: `Das Projekt „${proj.name}“ wird dauerhaft aus dem Stamm entfernt.`,
