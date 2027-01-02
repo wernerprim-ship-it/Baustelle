@@ -1,6 +1,6 @@
 /**
  * js/export.js
- * Komplettes Export-, Druck- & Versand-Modul für Leistungsnachweis 13-12-26 Cloud
+ * Komplettes Export-, Druck- & Versand-Modul für Leistungsnachweis 
  */
 (function () {
   'use strict';
@@ -159,6 +159,7 @@
       sigCustomerData: rep.signatures?.customer || '',
       sigPlaceContractor: rep.signatures?.contractorPlaceDate || '',
       sigPlaceCustomer: rep.signatures?.customerPlaceDate || '',
+      calcNet: Number(billingTotals.calcNet || 0),
       travelCost: billingTotals.travelCost,
       materialCost: billingTotals.materialCost,
       totals: billingTotals,
@@ -401,6 +402,7 @@
 
     if (showPrices) {
       const priceRows = [
+        ['Aufmaß (A×B×Preis) (€ netto):', totals.calcNet],
         ['Anfahrt (€ netto):', totals.travelCost],
         ['Materialpauschale / -kosten (€ netto):', totals.materialCost],
         ['Zwischensumme Netto:', totals.totalNet],
@@ -1175,6 +1177,7 @@
       };
 
       addPriceRow('Arbeitslohn Netto:', totals.laborNet);
+      if (totals.calcNet > 0) addPriceRow('Aufmaß (A×B×Preis) Netto:', totals.calcNet);
       if (totals.travelCost > 0) addPriceRow('Anfahrt Netto:', totals.travelCost);
       if (totals.materialCost > 0) addPriceRow('Materialkosten Netto:', totals.materialCost);
       addPriceRow('Summe Netto:', totals.totalNet);
@@ -1777,6 +1780,7 @@
         ];
         rows.push(extraCols.map(escapeCsvField).join(';'));
       };
+      if (totals.calcNet > 0) addCsvTotalRow('Aufmaß (A×B×Preis) (€ netto)', totals.calcNet);
       if (totals.travelCost > 0) addCsvTotalRow('Anfahrt (€ netto)', totals.travelCost);
       if (totals.materialCost > 0) addCsvTotalRow('Materialkosten (€ netto)', totals.materialCost);
       addCsvTotalRow('Zwischensumme Netto', totals.totalNet);
