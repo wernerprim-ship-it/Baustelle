@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-  <title>Leistungsnachweis 28.12.26</title>
+  <title>Leistungsnachweis 01.01.2027</title>
 <link rel="icon" href="data:,">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -73,6 +73,17 @@
 <datalist id="list-projekte"></datalist> 
 <datalist id="list-taetigkeiten"></datalist> 
 <datalist id="list-materialien"></datalist> 
+
+<datalist id="list-calc-einheiten">
+  <option value="m²"></option>
+  <option value="lfm"></option>
+  <option value="m³"></option>
+  <option value="Stk."></option>
+  <option value="kg"></option>
+  <option value="Psch."></option>
+  <option value="Std."></option>
+</datalist>
+
 <!-- Autocomplete-Popover für mehrzeilige Textareas (Tätigkeit & Material) --> 
 <div id="textarea-autocomplete-popup" class="hidden fixed z-50 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto py-1 text-sm no-print"></div> 
 
@@ -1368,6 +1379,61 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 </div> 
 </div> 
 
+
+<!-- =====================================================================
+     ABSCHNITT: AUFMASS / MENGENBERECHNUNG (A × B × Preis)
+     Einfügen in index.html (z. B. direkt unter den Positionen)
+     ===================================================================== -->
+<section id="section-calc" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-md bg-brand-600 text-white text-xs font-bold shrink-0">Aufmaß</span>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Mengen &amp; Preis (A × B × Einheit)</h2>
+            <span id="calc-count-badge" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-xs font-semibold shrink-0">0</span>
+        </div>
+        <button type="button" id="btn-add-calc-row" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 active:scale-95 transition-soft shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Zeile</span>
+        </button>
+    </div>
+
+    <div class="p-3 sm:p-4 overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[540px]">
+            <thead>
+                <tr class="text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                    <th class="py-2 px-2 w-24">A</th>
+                    <th class="py-2 px-2 w-24">B</th>
+                    <th class="py-2 px-2 w-28">Einheit</th>
+                    <th class="py-2 px-2 w-32 text-right">Preis (€ / Einheit)</th>
+                    <th class="py-2 px-2 w-32 text-right">Gesamt (€ netto)</th>
+                    <th class="py-2 px-2 w-10 text-center no-print"></th>
+                </tr>
+            </thead>
+            <tbody id="calc-rows-body" class="divide-y divide-slate-100"></tbody>
+            <tfoot>
+                <tr class="border-t-2 border-slate-200 bg-slate-50/80 font-bold text-sm">
+                    <td colspan="4" class="py-2.5 px-2 text-right text-slate-700">Summe Aufmaß (netto):</td>
+                    <td id="calc-total-display" class="py-2.5 px-2 text-right text-brand-700 tabular-nums">0,00 €</td>
+                    <td class="no-print"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</section>
+
+<datalist id="list-calc-einheiten">
+    <option value="m²"></option>
+    <option value="lfm"></option>
+    <option value="m³"></option>
+    <option value="Stk."></option>
+    <option value="Std."></option>
+    <option value="kg"></option>
+</datalist>
+
+
+
+
+
 <!-- Optionaler Abrechnungs- & Kalkulationsbereich (sichtbar wenn "Preise anzeigen" aktiv) --> 
 <div id="billing-summary-panel" class="hidden pt-3.5 border-t border-slate-200 space-y-3"> 
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 no-print"> 
@@ -1405,6 +1471,8 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 </div> 
 </div> 
 
+
+
 <!-- Druck- & Gesamtbetrag-Leiste --> 
 <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"> 
 <div class="text-xs text-emerald-950 space-y-0.5"> 
@@ -1427,6 +1495,9 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 </div> 
 
 </section> 
+
+
+
 
 <!-- Sektion 3: Leistungsbestätigung & Digitale Touch-Unterschriften --> 
 <section id="section-signatures" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
@@ -1642,7 +1713,7 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-<!-- 2. Deine Konfiguration & Cloud-Logik (danach!) -->
+ <!-- 2. Deine Konfiguration & Cloud-Logik (danach!) -->
 <script src="js/config.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/cloud.js"></script>
@@ -1650,7 +1721,6 @@ Anlage zum Leistungsnachweis <span id="print-photo-doc-id">-</span> vom <span id
 <script src="js/ui.js"></script>
 <script src="js/export.js"></script>
 <script src="js/app.js"></script>
- 
  
 
 <!-- Inline Mobile UX-Helfer (Großansicht-Unterschrift, Diktat-Fokus, Scroll-Top, Haptik) -->
