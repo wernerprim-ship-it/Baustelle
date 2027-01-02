@@ -187,6 +187,17 @@ function normalizeReport(rawReport) {
     };
 
     const rawBill = (r.billing && typeof r.billing === 'object') ? r.billing : {};
+	
+	baseObj.calcRows = Array.isArray(r.calcRows)
+        ? r.calcRows.map((row) => ({
+            id: (typeof row?.id === 'string' && row.id) ? row.id : ('calc-' + Math.random().toString(36).substring(2, 9)),
+            a: row?.a !== undefined ? String(row.a) : '',
+            b: row?.b !== undefined ? String(row.b) : '',
+            einheit: typeof row?.einheit === 'string' ? row.einheit : 'm²',
+            preis: row?.preis !== undefined ? String(row.preis) : ''
+        }))
+        : [];
+	
     baseObj.billing = {
         hourlyRate: rawBill.hourlyRate !== undefined && rawBill.hourlyRate !== '' ? Number(rawBill.hourlyRate) : Number(defBill.hourlyRate ?? 68),
         travelCost: Number(rawBill.travelCost || 0),
@@ -199,57 +210,10 @@ function normalizeReport(rawReport) {
     return baseObj;
 }
 
-function getReportBillingTotals(report = currentReport) {
-    let totalNetMinutes = 0;
-    const byQualification = {
-        meister: { key: 'meister', label: 'Meister', minutes: 0, decHours: 0, rate: getQualificationRate('meister', report), laborNet: 0, count: 0, isFlat: false },
-        geselle: { key: 'geselle', label: 'Geselle', minutes: 0, decHours: 0, rate: getQualificationRate('geselle', report), laborNet: 0, count: 0, isFlat: false },
-        azubi1: { key: 'azubi1', label: 'Azubi 1L', minutes: 0, decHours: 0, rate: getQualificationRate('azubi1', report), laborNet: 0, count: 0, isFlat: false },
-        azubi2: { key: 'azubi2', label: 'Azubi 2L', minutes: 0, decHours: 0, rate: getQualificationRate('azubi2', report), laborNet: 0, count: 0, isFlat: false },
-        azubi3: { key: 'azubi3', label: 'Azubi 3L', minutes: 0, decHours: 0, rate: getQualificationRate('azubi3', report), laborNet: 0, count: 0, isFlat: false },
-        azubi: { key: 'azubi', label: 'Auszubildender', minutes: 0, decHours: 0, rate: getQualificationRate('azubi', report), laborNet: 0, count: 0, isFlat: false },
-        pauschale: { key: 'pauschale', label: 'Pauschale', minutes: 0, decHours: 0, rate: getQualificationRate('pauschale', report), laborNet: 0, count: 0, isFlat: true }
-    };
-
-    (report.positionen || []).forEach((pos) => {
-        const net = calculateNetMinutes(pos);
-        const qKey = ['meister', 'geselle', 'azubi1', 'azubi2', 'azubi3', 'azubi', 'pauschale'].includes(pos.qualifikation)
-            ? pos.qualifikation
-            : 'geselle';
-        const rate = getQualificationRate(qKey, report);
-        if (qKey === 'pauschale') {
-            byQualification.pauschale.count += 1;
-            byQualification.pauschale.laborNet = roundCurrency(byQualification.pauschale.laborNet + rate);
-        } else if (net !== null && net > 0) {
-            totalNetMinutes += net;
-            byQualification[qKey].minutes += net;
-            byQualification[qKey].count += 1;
-            const posAmount = roundCurrency((net / 60) * rate);
-            byQualification[qKey].laborNet = roundCurrency(byQualification[qKey].laborNet + posAmount);
-        }
-    });
-
-    let laborNetSum = 0;
-    Object.values(byQualification).forEach((entry) => {
-        if (entry.isFlat) {
-            entry.decHours = 0;
-        } else {
-            entry.decHours = roundCurrency(entry.minutes / 60);
-        }
-        laborNetSum = roundCurrency(laborNetSum + entry.laborNet);
-    });
-
-    const decHours = roundCurrency(totalNetMinutes / 60);
-    const defBill = masterData.billing || DEFAULT_BILLING_DATA;
-    const b = report.billing || {};
-
-    const hourlyRate = b.hourlyRate !== undefined && b.hourlyRate !== '' ? Number(b.hourlyRate) : Number(defBill.hourlyRate || 0);
-    const travelCost = roundCurrency(b.travelCost || 0);
-    const materialCost = roundCurrency(b.materialCost || 0);
-    const vatRate = b.vatRate !== undefined ? Number(b.vatRate) : Number(defBill.vatRate ?? 19);
-
+// neu ======================= Aufmass
+const calcNet = roundCurrency(getCalcTotalSum(report));
     const laborNet = laborNetSum;
-    const extrasNet = roundCurrency(travelCost + materialCost);
+    const extrasNet = roundCurrency(travelCost + materialCost + calcNet);
     const totalNet = roundCurrency(laborNet + extrasNet);
     const vatAmount = roundCurrency(totalNet * (vatRate / 100));
     const totalGross = roundCurrency(totalNet + vatAmount);
@@ -259,6 +223,7 @@ function getReportBillingTotals(report = currentReport) {
         decHours,
         hourlyRate,
         byQualification,
+        calcNet,
         travelCost,
         materialCost,
         vatRate,
@@ -268,7 +233,8 @@ function getReportBillingTotals(report = currentReport) {
         vatAmount,
         totalGross
     };
-}
+
+
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -870,6 +836,24 @@ function updateTotals() {
         if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
         line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
     }
+	// ====== aufmass neu
+if (line2El) {
+        const parts = [];
+        if (bill.calcNet > 0) parts.push(`Aufmaß (A×B×Preis): ${formatEuro(bill.calcNet)}`);
+        if (bill.travelCost > 0) parts.push(`Anfahrt: ${formatEuro(bill.travelCost)}`);
+        if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
+        line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
+    }	
+	
+	if (line2El) {
+        const parts = [];
+        if (bill.calcNet > 0) parts.push(`Aufmaß (A×B×Preis): ${formatEuro(bill.calcNet)}`);
+        if (bill.travelCost > 0) parts.push(`Anfahrt: ${formatEuro(bill.travelCost)}`);
+        if (bill.materialCost > 0) parts.push(`Materialkosten: ${formatEuro(bill.materialCost)}`);
+        line2El.textContent = parts.length > 0 ? parts.join(' • ') : 'Keine zusätzlichen Anfahrts- oder Materialpauschalen';
+    }
+	
+	
 }
 
 function updateSinglePositionDurationDisplay(index) {
@@ -2128,3 +2112,106 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+
+// =========================================================================
+// AUFMASS / MENGENBERECHNUNG (A × B × Preis)
+// =========================================================================
+function parseCalcNum(val) {
+    if (val === null || val === undefined || val === '') return 0;
+    const n = parseFloat(String(val).replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+}
+
+function getCalcRowTotal(row) {
+    if (!row) return 0;
+    const a = parseCalcNum(row.a);
+    const b = parseCalcNum(row.b);
+    const preis = parseCalcNum(row.preis);
+    if (a === 0 && b === 0) return 0;
+    const menge = (a !== 0 && b !== 0) ? (a * b) : (a !== 0 ? a : b);
+    return roundCurrency(menge * preis);
+}
+
+function getCalcTotalSum(report = currentReport) {
+    const rows = Array.isArray(report?.calcRows) ? report.calcRows : [];
+    return roundCurrency(rows.reduce((sum, r) => sum + getCalcRowTotal(r), 0));
+}
+
+function updateCalcTotals() {
+    const sum = getCalcTotalSum(currentReport);
+    const totalEl = document.getElementById('calc-total-display');
+    const badgeEl = document.getElementById('calc-count-badge');
+    if (totalEl) totalEl.textContent = formatEuro(sum);
+    if (badgeEl) badgeEl.textContent = String((currentReport.calcRows || []).length);
+    updateTotals();
+}
+
+function renderCalcRows() {
+    const tbody = document.getElementById('calc-rows-body');
+    if (!tbody) return;
+    if (!Array.isArray(currentReport.calcRows)) currentReport.calcRows = [];
+
+    if (currentReport.calcRows.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="py-4 px-2 text-center text-xs text-slate-400">
+                    Noch keine Aufmaß-Zeilen vorhanden. Klicke auf „+ Zeile“.
+                </td>
+            </tr>
+        `;
+        updateCalcTotals();
+        return;
+    }
+
+    tbody.innerHTML = currentReport.calcRows.map((row, idx) => {
+        const betrag = getCalcRowTotal(row);
+        return `
+            <tr data-calc-index="${idx}" class="hover:bg-slate-50/70">
+                <td class="py-1.5 px-1.5">
+                    <input type="text" inputmode="decimal" data-calc-field="a" data-calc-index="${idx}" value="${escapeHtml(row.a)}" placeholder="z. B. 2,5" class="calc-input w-full px-2 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 tabular-nums" />
+                </td>
+                <td class="py-1.5 px-1.5">
+                    <input type="text" inputmode="decimal" data-calc-field="b" data-calc-index="${idx}" value="${escapeHtml(row.b)}" placeholder="z. B. 3,0" class="calc-input w-full px-2 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 tabular-nums" />
+                </td>
+                <td class="py-1.5 px-1.5">
+                    <input type="text" list="list-calc-einheiten" data-calc-field="einheit" data-calc-index="${idx}" value="${escapeHtml(row.einheit || '')}" placeholder="m²" class="calc-input w-full px-2 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500" />
+                </td>
+                <td class="py-1.5 px-1.5">
+                    <input type="text" inputmode="decimal" data-calc-field="preis" data-calc-index="${idx}" value="${escapeHtml(row.preis)}" placeholder="0,00" class="calc-input w-full px-2 py-1.5 text-xs sm:text-sm text-right bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/25 focus:border-emerald-500 tabular-nums" />
+                </td>
+                <td id="calc-row-total-${idx}" class="py-1.5 px-2 text-right font-semibold text-xs sm:text-sm text-slate-900 tabular-nums whitespace-nowrap">
+                    ${formatEuro(betrag)}
+                </td>
+                <td class="py-1.5 px-1.5 text-center no-print">
+                    <button type="button" data-calc-delete="${idx}" title="Zeile löschen" class="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+
+    updateCalcTotals();
+    refreshIcons();
+}
+
+function addCalcRow() {
+    if (!Array.isArray(currentReport.calcRows)) currentReport.calcRows = [];
+    currentReport.calcRows.push({
+        id: 'calc-' + Math.random().toString(36).substring(2, 9),
+        a: '',
+        b: '',
+        einheit: 'm²',
+        preis: ''
+    });
+    saveDraft();
+    renderCalcRows();
+}
+
+window.parseCalcNum = parseCalcNum;
+window.getCalcRowTotal = getCalcRowTotal;
+window.getCalcTotalSum = getCalcTotalSum;
+window.updateCalcTotals = updateCalcTotals;
+window.renderCalcRows = renderCalcRows;
+window.addCalcRow = addCalcRow;
