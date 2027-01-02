@@ -146,7 +146,6 @@ function roundCurrency(val) {
     return Math.round((num + Number.EPSILON) * 100) / 100;
 }
 
-
 if (typeof window.getReportBillingTotals !== 'function') {
     window.getReportBillingTotals = function (report) {
         const rep = report || currentReport || {};
@@ -214,8 +213,6 @@ if (typeof window.getReportBillingTotals !== 'function') {
         };
     };
 }
-
-
 
 function normalizeReport(rawReport) {
     const r = (rawReport && typeof rawReport === 'object') ? rawReport : {};
