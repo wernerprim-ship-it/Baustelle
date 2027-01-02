@@ -146,6 +146,77 @@ function roundCurrency(val) {
     return Math.round((num + Number.EPSILON) * 100) / 100;
 }
 
+
+if (typeof window.getReportBillingTotals !== 'function') {
+    window.getReportBillingTotals = function (report) {
+        const rep = report || currentReport || {};
+        const positions = Array.isArray(rep.positionen) ? rep.positionen : [];
+        let totalNetMinutes = 0;
+        let laborNet = 0;
+        const byQualification = {};
+
+        positions.forEach((pos) => {
+            const qKey = pos.qualifikation || 'geselle';
+            const qMeta = (typeof getQualificationMeta === 'function')
+                ? getQualificationMeta(qKey)
+                : { label: qKey };
+            const isFlat = qKey === 'pauschale';
+            const mins = isFlat ? 0 : (calculateNetMinutes(pos) || 0);
+            const rate = (typeof getQualificationRate === 'function')
+                ? getQualificationRate(qKey, rep)
+                : Number(rep.billing?.hourlyRate ?? masterData?.billing?.hourlyRate ?? 50);
+            const lineNet = isFlat ? rate : roundCurrency((mins / 60) * rate);
+
+            totalNetMinutes += mins;
+            laborNet += lineNet;
+
+            if (!byQualification[qKey]) {
+                byQualification[qKey] = {
+                    key: qKey,
+                    label: qMeta.label || qKey,
+                    isFlat,
+                    count: 0,
+                    minutes: 0,
+                    decHours: 0,
+                    rate,
+                    laborNet: 0
+                };
+            }
+            byQualification[qKey].count += 1;
+            byQualification[qKey].minutes += mins;
+            byQualification[qKey].decHours = byQualification[qKey].minutes / 60;
+            byQualification[qKey].laborNet = roundCurrency(byQualification[qKey].laborNet + lineNet);
+        });
+
+        laborNet = roundCurrency(laborNet);
+        const calcNet = (typeof getCalcTotalSum === 'function') ? getCalcTotalSum(rep) : 0;
+        const travelCost = roundCurrency(Number(rep.billing?.travelCost || 0));
+        const materialCost = roundCurrency(Number(rep.billing?.materialCost || 0));
+        const extrasNet = roundCurrency(calcNet + travelCost + materialCost);
+        const totalNet = roundCurrency(laborNet + extrasNet);
+        const vatRate = Number(rep.billing?.vatRate ?? masterData?.billing?.vatRate ?? 19);
+        const vatAmount = roundCurrency(totalNet * (vatRate / 100));
+        const totalGross = roundCurrency(totalNet + vatAmount);
+
+        return {
+            totalNetMinutes,
+            decHours: totalNetMinutes / 60,
+            laborNet,
+            calcNet,
+            travelCost,
+            materialCost,
+            extrasNet,
+            totalNet,
+            vatRate,
+            vatAmount,
+            totalGross,
+            byQualification
+        };
+    };
+}
+
+
+
 function normalizeReport(rawReport) {
     const r = (rawReport && typeof rawReport === 'object') ? rawReport : {};
     const defBill = masterData.billing || DEFAULT_BILLING_DATA;
