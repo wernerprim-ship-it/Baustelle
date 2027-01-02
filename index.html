@@ -1378,11 +1378,13 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
 </div> 
 </div> 
 </div> 
-</div>
-</section>
 
-<!-- Sektion: Aufmaß / Mengenberechnung (A × B × Preis) -->
-<section id="section-calc" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none">
+
+<!-- =====================================================================
+     ABSCHNITT: AUFMASS / MENGENBERECHNUNG (A × B × Preis)
+     Einfügen in index.html (z. B. direkt unter den Positionen)
+     ===================================================================== -->
+<section id="section-calc" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
             <span class="px-2 py-0.5 rounded-md bg-brand-600 text-white text-xs font-bold shrink-0">Aufmaß</span>
@@ -1418,6 +1420,11 @@ class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semi
         </table>
     </div>
 </section>
+ 
+ <!-- Sektion: Aufmaß / Mengenberechnung (jetzt eigenständige Karte) -->
+<section id="section-calc" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+ 
+</section> 
 
 
 
@@ -1514,6 +1521,66 @@ Ort, Datum / Unterschrift Auftraggeber (Kunde)
 </section> 
 
 <!-- Sektion 4: Optionale Foto-Dokumentation (im Druck sichtbar, sofern Fotos vorhanden) --> 
+
+            <!-- =========================================================
+                 KALKULATION & GESAMTKOSTEN (Preise, Aufmaß, Anfahrt, Material)
+                 ========================================================= -->
+            <section id="billing-summary-panel" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3 mt-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <h3 class="text-sm font-bold text-slate-900">Kalkulation &amp; Gesamtkosten</h3>
+                    <span class="text-xs text-slate-500">Wird automatisch berechnet</span>
+                </div>
+
+                <!-- Aufschlüsselung (für Druck & Übersicht) -->
+                <div class="space-y-1 text-xs text-slate-600">
+                    <div id="bill-print-breakdown-line"></div>
+                    <div id="bill-print-extras-line"></div>
+                </div>
+
+                <!-- Eingabefelder für Anfahrt & Materialkosten -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 no-print">
+                    <div>
+                        <label for="input-bill-km" class="block text-xs font-semibold text-slate-600 mb-1">Anfahrt (km)</label>
+                        <input id="input-bill-km" type="number" min="0" step="1" placeholder="z. B. 25"
+                               class="w-full px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25" />
+                    </div>
+                    <div>
+                        <label for="input-bill-travel" class="block text-xs font-semibold text-slate-600 mb-1">Anfahrt (€ netto)</label>
+                        <input id="input-bill-travel" type="number" min="0" step="0.01" placeholder="0,00"
+                               class="w-full px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25" />
+                    </div>
+                    <div>
+                        <label for="input-bill-material-cost" class="block text-xs font-semibold text-slate-600 mb-1">Materialkosten (€ netto)</label>
+                        <input id="input-bill-material-cost" type="number" min="0" step="0.01" placeholder="0,00"
+                               class="w-full px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/25" />
+                    </div>
+                </div>
+
+                <!-- Summenzeilen -->
+                <div class="border-t border-slate-200 pt-3 space-y-1.5 text-sm">
+                    <div class="flex justify-between text-slate-700">
+                        <span>Arbeitslohn Netto:</span>
+                        <span id="bill-labor-net-display" class="font-semibold tabular-nums">0,00 €</span>
+                    </div>
+                    <div class="flex justify-between text-slate-700">
+                        <span>Aufmaß, Anfahrt &amp; Material Netto:</span>
+                        <span id="bill-extras-net-display" class="font-semibold tabular-nums">0,00 €</span>
+                    </div>
+                    <div class="flex justify-between text-slate-900 font-semibold border-t border-slate-100 pt-1.5">
+                        <span>Summe Netto:</span>
+                        <span id="bill-total-net-display" class="tabular-nums">0,00 €</span>
+                    </div>
+                    <div class="flex justify-between text-slate-600">
+                        <span id="bill-vat-label">zzgl. 19 % MwSt.:</span>
+                        <span id="bill-vat-amount-display" class="tabular-nums">0,00 €</span>
+                    </div>
+                    <div class="flex justify-between items-center text-base font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mt-2">
+                        <span id="bill-gross-header-label">Gesamt (inkl. 19 % MwSt.)</span>
+                        <span id="bill-total-gross-display" class="tabular-nums">0,00 €</span>
+                    </div>
+                </div>
+            </section>
+
 <section id="section-photos" class="scroll-mt-20 lg:scroll-mt-28 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none"> 
 <div id="photos-toggle-bar" class="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-slate-50/80 transition-soft select-none"> 
 <div class="flex items-center gap-2.5 min-w-0"> 
