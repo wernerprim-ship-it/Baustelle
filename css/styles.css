@@ -267,3 +267,105 @@ print-color-adjust: exact !important;
     scroll-margin-bottom: 11rem;
   }
 }
+/* Standardmäßig sind reine Druck-Unterschriftsbilder im Browser ausgeblendet */
+.print-sig-img {
+  display: none;
+}
+
+/* ============================================================================
+   DRUCK- & PDF-LAYOUT (DIN A4)
+   ============================================================================ */
+@page {
+  size: A4 portrait;
+  margin: 12mm 14mm 16mm 14mm;
+}
+
+@media print {
+  /* 1. Grundlayout & Farben für den Druck erzwingen */
+  html,
+  body {
+    width: 100%;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10pt;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 2. Bedienelemente, Navigation & Modals ausblenden */
+  .no-print,
+  .print\:hidden,
+  #output-hub-modal,
+  #toast-container,
+  button,
+  nav {
+    display: none !important;
+  }
+
+  /* 3. Unterschriften-Umschaltung (Canvas ausblenden, <img> einblenden) */
+  #sig-box-contractor.has-print-img canvas,
+  #sig-box-customer.has-print-img canvas,
+  .sig-box.has-print-img canvas {
+    display: none !important;
+  }
+
+  #sig-box-contractor.has-print-img #print-sig-img-contractor,
+  #sig-box-customer.has-print-img #print-sig-img-customer,
+  .sig-box.has-print-img .print-sig-img {
+    display: block !important;
+    max-height: 62px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    margin: 4px auto 0 auto;
+  }
+
+  /* 4. Tabellen & Blöcke sauber über Seitenumbrüche schützen */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group; /* Tabellenkopf auf Folgeseiten wiederholen */
+  }
+
+  tr,
+  .sig-box,
+  .photo-card,
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* 5. Erzwungener Seitenumbruch (z. B. vor der Foto-Dokumentation) */
+  .print-page-break,
+  #print-photos-section {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  /* 6. Schatten & abgerundete Kartenrahmen für sauberen Papierdruck entfernen */
+  .shadow,
+  .shadow-sm,
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl {
+    box-shadow: none !important;
+  }
+
+  /* 7. Eingabefelder wie normalen Text darstellen */
+  input,
+  textarea,
+  select {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    resize: none !important;
+  }
+}
